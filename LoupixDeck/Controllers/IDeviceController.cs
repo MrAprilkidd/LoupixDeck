@@ -255,4 +255,10 @@ public interface IDeviceController
     /// (config v12 — each profile owns its own set). Called on a profile switch only; a workspace
     /// switch keeps the same buttons.</summary>
     Task ApplyActiveProfileButtons();
+
+    /// <summary>
+    /// Brief on-tile status flash after a background action (Grok Bot shortcut).
+    /// Green for success, red for failure. Never opens a window.
+    /// </summary>
+    void FlashTouchStatus(int index, bool success);
 }

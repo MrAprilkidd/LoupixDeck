@@ -147,6 +147,7 @@ public class CommandService : ICommandService
         // plugin host call made while a command runs (incl. nested/chained) reaches
         // THIS device's services (issue #116 phase 2). Flows across awaits.
         using var _routerScope = _router.Enter(_deviceProvider);
+        using var _buttonScope = ButtonDispatchScope.Enter(target, sourceIndex);
 
         // Per-page Pre/Post wraps and inline chains in a single button command
         // both run sequentially. Each part is dispatched as either a System or

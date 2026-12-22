@@ -1347,8 +1347,23 @@ public static class BitmapHelper
         if ((current?.HasOwnBackground() ?? false) ||
             !(config?.InheritWallpaperFromPreviousPage ?? false)) return current;
 
-        return TouchButtonPage.FindWallpaperSource(config.TouchButtonPages, config.CurrentTouchPageIndex) ?? current;
+        TouchButtonPage inherited = TouchButtonPage.FindWallpaperSource(config.TouchButtonPages, config.CurrentTouchPageIndex);
+        if (inherited != null)
+            return inherited;
+
+        if (config.ActiveProfile?.DefaultWallpaper is { } profileSlot &&
+            (profileSlot.HasImage || profileSlot.HasVideo || profileSlot.HasFill))
+        {
+            ProfileWallpaperPage.MainWallpaper = profileSlot;
+            return ProfileWallpaperPage;
+        }
+
+        return current;
     }
+
+    // Runtime-only page that carries the active profile's default wallpaper without
+    // writing it onto a real page.
+    private static readonly TouchButtonPage ProfileWallpaperPage = new(1);
 
     /// <summary>
     /// Stands for a wallpaper the device draws by itself (<see cref="LoupedeckConfig.WallpaperIsLayer"/>):
@@ -1707,7 +1722,11 @@ public static class BitmapHelper
             DrawTouchButtonBackground(canvas, touchButton, wallpaper, wallpaperOpacity,
                 wallpaperSource, width, height);
 
+            if (touchButton.IconScrim)
+                DrawIconScrim(canvas, width, height);
+
             DrawLayers(canvas, touchButton.Layers, width, height, valueContext, inset);
+            DrawStatusFlash(canvas, touchButton, width, height);
             if (showFolderBadge) DrawFolderBadgeIfLinked(canvas, touchButton, width, height);
         }
     }
@@ -1792,6 +1811,29 @@ public static class BitmapHelper
             using var background = new SKPaint { Color = backColor };
             canvas.DrawRect(new SKRect(0, 0, width, height), background);
         }
+    }
+
+    private static void DrawIconScrim(SKCanvas canvas, int width, int height)
+    {
+        float inset = Math.Max(3f, Math.Min(width, height) * 0.06f);
+        using var paint = new SKPaint
+        {
+            Color = new SKColor(0, 0, 0, 140),
+            IsAntialias = true
+        };
+        canvas.DrawRoundRect(new SKRect(inset, inset, width - inset, height - inset), 8, 8, paint);
+    }
+
+    private static void DrawStatusFlash(SKCanvas canvas, TouchButton touchButton, int width, int height)
+    {
+        if (touchButton.StatusFlash == TouchStatusFlash.None)
+            return;
+
+        SKColor color = touchButton.StatusFlash == TouchStatusFlash.Success
+            ? new SKColor(40, 180, 90, 110)
+            : new SKColor(200, 50, 50, 120);
+        using var paint = new SKPaint { Color = color };
+        canvas.DrawRect(new SKRect(0, 0, width, height), paint);
     }
 
     /// <summary>
@@ -2457,6 +2499,9 @@ public static class BitmapHelper
             maxTextWidth = width;
         }
 
+        SKRect content = TileIconLayout.ContentRect(width, height, layers);
+        bool caption = TileIconLayout.HasCaption(layers);
+
         foreach (var layer in layers)
         {
             if (layer == null || !layer.Visible) continue;
@@ -2464,13 +2509,13 @@ public static class BitmapHelper
             switch (layer)
             {
                 case ImageLayer image:
-                    DrawImageLayer(canvas, image, width, height, fitWidth);
+                    DrawImageLayer(canvas, image, width, height, fitWidth, caption && !image.IsBackground ? content : null);
                     break;
                 case TextLayer text:
                     DrawTextLayer(canvas, text, width, height, dial, maxTextWidth);
                     break;
                 case SymbolLayer symbol:
-                    DrawSymbolLayer(canvas, symbol, width, height, fitWidth);
+                    DrawSymbolLayer(canvas, symbol, width, height, fitWidth, caption ? content : null);
                     break;
                 case PluginLayer plugin:
                     DrawPluginLayer(canvas, plugin, width, height, fitWidth);
@@ -2484,7 +2529,8 @@ public static class BitmapHelper
         canvas.RestoreToCount(saved);
     }
 
-    private static void DrawImageLayer(SKCanvas canvas, ImageLayer layer, int width, int height, int fitWidth = 0)
+    private static void DrawImageLayer(SKCanvas canvas, ImageLayer layer, int width, int height, int fitWidth = 0,
+        SKRect? content = null)
     {
         var bmp = layer.CachedImage;
         if (bmp == null && !string.IsNullOrEmpty(layer.AssetRelativePath) && AssetResolver != null)
@@ -2505,6 +2551,9 @@ public static class BitmapHelper
             : new SKRect(0, 0, source.Width, source.Height);
 
         SKRect dst = FittedLayerRect(layer, srcRect.Width, srcRect.Height, width, height, fitWidth);
+        dst = TileIconLayout.Destination(srcRect.Width, srcRect.Height, dst, layer.Fit);
+        if (content is { } area)
+            dst = TileIconLayout.FitIntoContent(dst, area, width, height);
 
         canvas.Save();
         canvas.ClipRect(new SKRect(0, 0, width, height));
@@ -2530,6 +2579,9 @@ public static class BitmapHelper
         var shrink = ShrinkToSurface(dstW, width, fitWidth);
         dstW *= shrink;
         dstH *= shrink;
+        float pad = Math.Max(0, layer.Padding);
+        dstW = Math.Max(1, dstW - pad * 2);
+        dstH = Math.Max(1, dstH - pad * 2);
         var drawX = ((width - dstW) / 2f) + layer.PositionX;
         var drawY = ((height - dstH) / 2f) + layer.PositionY;
         return new SKRect(drawX, drawY, drawX + dstW, drawY + dstH);
@@ -2729,6 +2781,9 @@ public static class BitmapHelper
         var shrink = ShrinkToSurface(dstW, deviceW, fitWidth);
         dstW *= shrink;
         dstH *= shrink;
+        float pad = Math.Max(0, layer.Padding);
+        dstW = Math.Max(1, dstW - pad * 2);
+        dstH = Math.Max(1, dstH - pad * 2);
         var cx = (deviceW / 2f) + layer.PositionX;
         var cy = (deviceH / 2f) + layer.PositionY;
         return new SKRect(cx - (dstW / 2f), cy - (dstH / 2f), cx + (dstW / 2f), cy + (dstH / 2f));
@@ -2814,9 +2869,12 @@ public static class BitmapHelper
     /// geometry matches <see cref="GetLayerDeviceRect"/>. Falls back to the dashed
     /// placeholder when the symbol id is unknown or the font/glyph is missing.
     /// </summary>
-    private static void DrawSymbolLayer(SKCanvas canvas, SymbolLayer layer, int width, int height, int fitWidth = 0)
+    private static void DrawSymbolLayer(SKCanvas canvas, SymbolLayer layer, int width, int height, int fitWidth = 0,
+        SKRect? content = null)
     {
         var rect = CenteredSquareRect(layer, width, height, fitWidth);
+        if (content is { } area)
+            rect = TileIconLayout.FitIntoContent(rect, area, width, height);
 
         if (layer.IsImageIcon)
         {
@@ -2826,6 +2884,7 @@ public static class BitmapHelper
 
         DrawSymbolGlyph(
             canvas, layer.SymbolId, rect, layer.Tint.ToSKColor(),
+            fit: layer.Fit,
             rotation: (float)layer.Rotation,
             outlined: layer.Outlined, outlineColor: layer.OutlineColor.ToSKColor(), outlineWidth: (float)layer.OutlineWidth,
             shadow: layer.Shadow, shadowColor: layer.ShadowColor.ToSKColor(), shadowBlur: (float)layer.ShadowBlur,
@@ -2847,7 +2906,8 @@ public static class BitmapHelper
         bool shadow = false, SKColor shadowColor = default, float shadowBlur = 0,
         float shadowOffsetX = 0, float shadowOffsetY = 0,
         bool useGradient = false, SKColor gradientStart = default, SKColor gradientEnd = default,
-        float gradientAngle = 0)
+        float gradientAngle = 0,
+        TileIconLayout.ImageFit fit = TileIconLayout.ImageFit.Fit)
     {
         if (rect.Width <= 0 || rect.Height <= 0) return;
 
@@ -2897,10 +2957,13 @@ public static class BitmapHelper
             return;
         }
 
-        var cx = rect.MidX;
-        var cy = rect.MidY;
-        var sx = rect.Width / gb.Width;
-        var sy = rect.Height / gb.Height;
+        SKRect fitted = fit == TileIconLayout.ImageFit.Stretch
+            ? rect
+            : TileIconLayout.ContainGlyph(rect, gb.Width, gb.Height);
+        var cx = fitted.MidX;
+        var cy = fitted.MidY;
+        var sx = fit == TileIconLayout.ImageFit.Stretch ? rect.Width / gb.Width : fitted.Width / gb.Width;
+        var sy = fit == TileIconLayout.ImageFit.Stretch ? rect.Height / gb.Height : fitted.Height / gb.Height;
 
         // Transform the glyph path into device-pixel space:
         // translate(-tightCenter) -> scale -> rotate -> translate(cx,cy).

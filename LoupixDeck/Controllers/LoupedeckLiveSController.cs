@@ -2815,6 +2815,38 @@ public partial class LoupedeckLiveSController(
         }
     }
 
+    public void FlashTouchStatus(int index, bool success)
+    {
+        _ = FlashTouchStatusAsync(index, success);
+    }
+
+    private async Task FlashTouchStatusAsync(int index, bool success)
+    {
+        try
+        {
+            LoupedeckDevice.Device.LoupedeckDevice device = deviceService.Device;
+            TouchButton button = config.CurrentTouchButtonPage?.TouchButtons?.FindByIndex(index);
+            if (device == null || button == null)
+                return;
+
+            button.StatusFlash = success ? TouchStatusFlash.Success : TouchStatusFlash.Failure;
+            button.Refresh();
+            await device.DrawTouchButton(button, config, refresh: true);
+            await Task.Delay(280);
+
+            if (!ReferenceEquals(config.CurrentTouchButtonPage?.TouchButtons?.FindByIndex(index), button))
+                return;
+
+            button.StatusFlash = TouchStatusFlash.None;
+            button.Refresh();
+            await device.DrawTouchButton(button, config, refresh: true);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Status flash failed: {ex.Message}");
+        }
+    }
+
     /// <summary>
     /// Ends the press look of the held key (issue #627) and redraws it at full size. A key that
     /// left the slot while held, or one an overlay now covers, is not drawn: the new content is
