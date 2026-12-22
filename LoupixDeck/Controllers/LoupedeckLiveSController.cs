@@ -11,6 +11,7 @@ using LoupixDeck.PluginSdk;
 using LoupixDeck.Registry;
 using LoupixDeck.Services;
 using LoupixDeck.Services.FolderNavigation;
+using LoupixDeck.Services.HomeDeckSettings;
 using LoupixDeck.Services.Macros;
 using LoupixDeck.Services.Plugins;
 using LoupixDeck.Utils;
@@ -170,6 +171,9 @@ public partial class LoupedeckLiveSController(
     // call. Distinguishes "just entered folder mode" (blank the strips once) from "moved
     // between entries within an already-open folder" (repaint the grid only).
     private volatile bool _folderModeWasActive;
+
+    private readonly ScreenButtonWake _screenButtonWake = new();
+    private CancellationTokenSource _screenButtonFadeCts;
 
     // Depth counter, >0 for the duration of any in-flight ApplyActiveWorkspace call(s).
     // StopDisplayTakeoversAsync (called from inside it) closes an open folder via ExitAll,
@@ -1260,7 +1264,8 @@ public partial class LoupedeckLiveSController(
         WatchFnProfile();
 
         deviceService.Device.DitherFramebuffer = config.DitheringEnabled;
-        BitmapHelper.ApplyButtonBrightness(config);
+        BitmapHelper.SetScreenButtonOpacity(config.EffectiveScreenButtonsBrightness);
+        StartScreenButtonFade();
         await TryDeviceIo("setting the brightness",
             () => deviceService.Device.SetBrightness(EffectiveBrightness));
 
@@ -2263,6 +2268,8 @@ public partial class LoupedeckLiveSController(
         // screensaver, that input was a "wake" gesture — consume it (no normal action).
         if (screensaver.NotifyActivity()) return;
 
+        WakeScreenButtons();
+
         if (e.EventType != Constants.ButtonEventType.BUTTON_DOWN)
             return;
 
@@ -2298,6 +2305,16 @@ public partial class LoupedeckLiveSController(
                 // matches, so an unmapped key can't leak into the normal path.
                 return;
             }
+        }
+
+        // The far-left bottom circle button always returns Home, even while Mixer,
+        // Settings, or another folder is open.
+        if (e.ButtonId == Constants.ButtonType.BUTTON0 &&
+            deviceService.Device is LoupedeckDevice.Device.LoupedeckLiveDevice)
+        {
+            DispatchWithPress(e.ButtonId, () => commandService.ExecuteCommand(
+                LoupixDeck.Commands.HomeDeckGoHomeCommand.CommandName, ButtonTargets.SimpleButton));
+            return;
         }
 
         if (folderNav.IsActive)
@@ -2622,6 +2639,8 @@ public partial class LoupedeckLiveSController(
         // screensaver, that input was a "wake" gesture — consume it (no normal action).
         if (screensaver.NotifyActivity()) return;
 
+        WakeScreenButtons();
+
         // Haptic feedback is driven by the software Vibrate() pulse (per-button override
         // or the global pattern). Silence any active pulse on release the same way.
         if (e.EventType == Constants.TouchEventType.TOUCH_END)
@@ -2899,7 +2918,8 @@ public partial class LoupedeckLiveSController(
     {
         if (slotIndex < 0) return;
 
-        if (slotIndex == folderNav.Grid.BackSlotIndex)
+        if (slotIndex == folderNav.Grid.BackSlotIndex &&
+            folderNav.CurrentProvider?.UsesHostBackSlot != false)
         {
             folderNav.NavigateBack().GetAwaiter().GetResult();
             return;
@@ -2930,6 +2950,11 @@ public partial class LoupedeckLiveSController(
         // Any hardware input resets the screensaver idle timer; when it stops a running
         // screensaver, that input was a "wake" gesture — consume it (no normal action).
         if (screensaver.NotifyActivity()) return;
+
+        if (!(folderNav.CurrentProvider is SettingsFolderProvider &&
+              TryGetRotaryIndex(e.ButtonId, out var settingsDial) &&
+              settingsDial == 2))
+            WakeScreenButtons();
 
         if (StopFullDisplayOnInput()) return;
 
@@ -3576,7 +3601,7 @@ public partial class LoupedeckLiveSController(
                         // The page's own keys sample the wallpaper at this rectangle, so the folder does too.
                         SkiaSharp.SKRectI wallpaperKey = device.GetWallpaperKeyRect(slot);
 
-                        if (slot == grid.BackSlotIndex)
+                        if (slot == grid.BackSlotIndex && folderNav.CurrentProvider?.UsesHostBackSlot != false)
                         {
                             tiles[slot] = folderNav.CurrentProvider?.UsesHomeExit == true
                                 ? BitmapHelper.RenderFolderHomeButton(config, slot, keySize, keySize,
@@ -4606,6 +4631,63 @@ public partial class LoupedeckLiveSController(
         return _brightnessCts.Token;
     }
 
+    private void WakeScreenButtons()
+    {
+        int dim = config.EffectiveScreenButtonsBrightness;
+        if (dim >= 100 && _screenButtonWake.Displayed >= 100) return;
+        _screenButtonWake.NoteInteraction(dim, Environment.TickCount64);
+        BitmapHelper.SetScreenButtonOpacity(_screenButtonWake.Displayed);
+        StartScreenButtonFade();
+    }
+
+    private void StartScreenButtonFade()
+    {
+        _screenButtonFadeCts?.Cancel();
+        _screenButtonFadeCts = new CancellationTokenSource();
+        CancellationToken token = _screenButtonFadeCts.Token;
+        _ = FadeScreenButtonsAsync(token);
+    }
+
+    private async Task FadeScreenButtonsAsync(CancellationToken token)
+    {
+        try
+        {
+            while (!token.IsCancellationRequested)
+            {
+                bool changed = _screenButtonWake.Tick(config.EffectiveScreenButtonsBrightness, Environment.TickCount64);
+                if (changed)
+                {
+                    BitmapHelper.SetScreenButtonOpacity(_screenButtonWake.Displayed);
+                    InvalidateRenderedTouchButtons();
+                    if (folderNav.IsActive)
+                        OnFolderStateChanged();
+                    else
+                        await RedrawCurrentTouchPage();
+                }
+
+                if (_screenButtonWake.Displayed == config.EffectiveScreenButtonsBrightness ||
+                    _screenButtonWake.Displayed == 100)
+                {
+                    // Keep ticking slowly while awake so the idle fade can start later.
+                    await Task.Delay(_screenButtonWake.Displayed == 100 &&
+                                     config.EffectiveScreenButtonsBrightness < 100
+                        ? 250
+                        : 1000, token);
+                    if (_screenButtonWake.Displayed != 100 ||
+                        config.EffectiveScreenButtonsBrightness >= 100)
+                        return;
+                    continue;
+                }
+
+                await Task.Delay(33, token);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // A newer fade replaced this one.
+        }
+    }
+
     private async void ConfigOnPropertyChanged(object sender, PropertyChangedEventArgs e)
     {
         try
@@ -4620,9 +4702,23 @@ public partial class LoupedeckLiveSController(
                     break;
 
                 case nameof(LoupedeckConfig.ButtonsBrightness):
-                    BitmapHelper.ApplyButtonBrightness(config);
+                case nameof(LoupedeckConfig.BottomButtonsBrightness):
+                    await TryDeviceIo("setting the bottom button brightness", ReapplySimpleButtonColors);
+                    if (e.PropertyName == nameof(LoupedeckConfig.ButtonsBrightness) &&
+                        config.ScreenButtonsBrightness == null)
+                    {
+                        BitmapHelper.SetScreenButtonOpacity(config.EffectiveScreenButtonsBrightness);
+                        InvalidateRenderedTouchButtons();
+                        if (folderNav.IsActive) OnFolderStateChanged();
+                        else await RedrawCurrentTouchPage();
+                    }
+                    break;
+
+                case nameof(LoupedeckConfig.ScreenButtonsBrightness):
+                    if (folderNav.CurrentProvider is SettingsFolderProvider)
+                        _screenButtonWake.PreviewDimLevel(config.EffectiveScreenButtonsBrightness, Environment.TickCount64);
+                    BitmapHelper.SetScreenButtonOpacity(_screenButtonWake.Displayed);
                     InvalidateRenderedTouchButtons();
-                    await TryDeviceIo("setting the button brightness", ReapplySimpleButtonColors);
                     if (folderNav.IsActive)
                         OnFolderStateChanged();
                     else

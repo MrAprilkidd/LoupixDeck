@@ -25,6 +25,12 @@ internal static class LiveDesktopGraphicsCapture
             return false;
         }
 
+        if ((GetWindowLong(hwnd, -16) & 0x40000000) != 0)
+        {
+            failure = "CreateForWindow rejected child hwnd hr=0x80070057";
+            return false;
+        }
+
         lock (Gate)
         {
             try
@@ -210,7 +216,7 @@ internal static class LiveDesktopGraphicsCapture
             {
                 if (_last != null)
                 {
-                    Copy(_last, destination);
+                    Copy(_last, destination, 0);
                     return true;
                 }
 
@@ -340,7 +346,8 @@ internal static class LiveDesktopGraphicsCapture
                     CopyMemory(dst, src, (UIntPtr)rowBytes);
                 }
 
-                Copy(source, destination);
+                Copy(source, destination, LiveDesktopCapture.ClampCropLeftPercent(
+                    LiveDesktopCapture.CurrentCropLeftPercent));
                 return true;
             }
             finally
@@ -354,11 +361,16 @@ internal static class LiveDesktopGraphicsCapture
         }
     }
 
-    private static void Copy(SKBitmap source, SKBitmap destination)
+    private static void Copy(SKBitmap source, SKBitmap destination, int cropLeftPercent)
     {
+        int cropX = 0;
+        int cropW = source.Width;
+        LiveDesktopCapture.TrimLeft(ref cropX, ref cropW, cropLeftPercent);
         using var canvas = new SKCanvas(destination);
         canvas.Clear(SKColors.Black);
-        canvas.DrawBitmap(source, new SKRect(0, 0, destination.Width, destination.Height),
+        canvas.DrawBitmap(source,
+            new SKRect(cropX, 0, cropX + cropW, source.Height),
+            new SKRect(0, 0, destination.Width, destination.Height),
             new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
     }
 
@@ -526,6 +538,9 @@ internal static class LiveDesktopGraphicsCapture
 
     [DllImport("user32.dll")]
     private static extern bool GetClientRect(IntPtr hwnd, out RECT rect);
+
+    [DllImport("user32.dll")]
+    private static extern int GetWindowLong(IntPtr hwnd, int index);
 
     [DllImport("kernel32.dll", EntryPoint = "RtlMoveMemory")]
     private static extern void CopyMemory(IntPtr dest, IntPtr src, UIntPtr count);

@@ -57,6 +57,7 @@ public sealed class WallpaperAnimationManager : IWallpaperAnimationManager, IDis
     private BitmapHelper.ScalingOption _playingScaling;
     private bool _playingLive;
     private int _playingMonitor;
+    private int? _playingCropLeft;
 
     // So a missing file or a missing ffmpeg is reported once per clip rather than per page change.
     private string _lastReportedProblemPath;
@@ -251,7 +252,8 @@ public sealed class WallpaperAnimationManager : IWallpaperAnimationManager, IDis
             path == _playingPath &&
             fps == _playingFps &&
             slot.ScalingOption == _playingScaling &&
-            (!live || slot.LiveDesktopMonitor == _playingMonitor))
+            (!live || (slot.LiveDesktopMonitor == _playingMonitor &&
+                       slot.LiveDesktopCropLeftPercent == _playingCropLeft)))
         {
             // A paused or single-frame clip sends no new frame on its own to show the change.
             RequestFrame();
@@ -309,7 +311,8 @@ public sealed class WallpaperAnimationManager : IWallpaperAnimationManager, IDis
         if (running is { IsRunning: true } && device != null && ReferenceEquals(running.Device, device) &&
             slot is { HasLiveDesktop: true } && _playingLive &&
             slot.LiveDesktopFps == _playingFps && slot.ScalingOption == _playingScaling &&
-            slot.LiveDesktopMonitor == _playingMonitor)
+            slot.LiveDesktopMonitor == _playingMonitor &&
+            slot.LiveDesktopCropLeftPercent == _playingCropLeft)
         {
             running.Retarget(slot);
             running.InvalidateAllButtons();
@@ -382,7 +385,7 @@ public sealed class WallpaperAnimationManager : IWallpaperAnimationManager, IDis
     {
         var fps = LoupixDeck.Services.LiveWallpaper.LiveDesktopCapture.ClampFps(slot.LiveDesktopFps);
         var stream = new LiveDesktopFrameStream(device.Geometry.PanelWidth, device.Geometry.PanelHeight,
-            fps, slot.LiveDesktopMonitor, slot.ScalingOption);
+            fps, slot.LiveDesktopMonitor, slot.ScalingOption, slot.LiveDesktopCropLeftPercent);
         var source = new WallpaperAnimationSource(device, _config, slot, MayPushFrame,
             _deviceService.GetTemporaryTextTile, fps, stream);
         if (!source.Start())
@@ -397,6 +400,7 @@ public sealed class WallpaperAnimationManager : IWallpaperAnimationManager, IDis
         _playingScaling = slot.ScalingOption;
         _playingLive = true;
         _playingMonitor = slot.LiveDesktopMonitor;
+        _playingCropLeft = slot.LiveDesktopCropLeftPercent;
         _lastReportedProblemPath = null;
 
         UpdateEnabled();
@@ -424,6 +428,7 @@ public sealed class WallpaperAnimationManager : IWallpaperAnimationManager, IDis
         _playingFps = 0;
         _playingLive = false;
         _playingMonitor = 0;
+        _playingCropLeft = null;
 
         if (source == null) return;
 

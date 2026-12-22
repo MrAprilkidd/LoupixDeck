@@ -54,6 +54,22 @@ public class VolumeDialAndLiveDesktopTests
         Assert.False(slot.LiveDesktopMirror);
         Assert.Equal(15, slot.LiveDesktopFps);
         Assert.Equal(0, slot.LiveDesktopMonitor);
+        Assert.Null(slot.LiveDesktopCropLeftPercent);
+    }
+
+    [Fact]
+    public void Left_crop_stops_just_past_the_icon_column_and_caps_at_35_percent()
+    {
+        Assert.Equal(0, LiveDesktopCapture.CropPercentFromIconEdge(0, 0, 4096, marginPx: 0));
+        Assert.Equal(1, LiveDesktopCapture.CropPercentFromIconEdge(0, 0, 4096));
+        Assert.Equal(3, LiveDesktopCapture.CropPercentFromIconEdge(100, 0, 4096));
+        Assert.Equal(35, LiveDesktopCapture.CropPercentFromIconEdge(3000, 0, 4096));
+
+        int cropX = 0;
+        int cropW = 1000;
+        LiveDesktopCapture.TrimLeft(ref cropX, ref cropW, 10);
+        Assert.Equal(100, cropX);
+        Assert.Equal(900, cropW);
     }
 
     [Fact]
@@ -108,11 +124,13 @@ public class VolumeDialAndLiveDesktopTests
             HasSideStrips = true
         };
 
-        Assert.Equal(new[] { 0, 1, 2, 3, 4, 5, 6, 7 }, LoupixDeck.Services.HomeDeckMixer.MixerLayout.AppSlots(grid));
-        Assert.Equal(new[] { 9, 10, 11 }, LoupixDeck.Services.HomeDeckMixer.MixerLayout.SystemSlots(grid));
+        Assert.Equal(new[] { 0, 1, 2, 3, 4, 5, 6, 7 }, LoupixDeck.Services.HomeDeckMixer.MixerLayout.ContentSlots(grid));
+        Assert.Equal(8, LoupixDeck.Services.HomeDeckMixer.MixerLayout.AppsSlot(grid));
+        Assert.Equal(9, LoupixDeck.Services.HomeDeckMixer.MixerLayout.InputsSlot(grid));
+        Assert.Equal(10, LoupixDeck.Services.HomeDeckMixer.MixerLayout.OutputsSlot(grid));
         Assert.Equal(8, grid.BackSlotIndex);
-        Assert.Equal(2, LoupixDeck.Services.HomeDeckMixer.MixerLayout.PageCount(9, 4, 8, 3));
-        Assert.Equal(1, LoupixDeck.Services.HomeDeckMixer.MixerLayout.PageCount(0, 0, 8, 3));
+        Assert.Equal(2, LoupixDeck.Services.HomeDeckMixer.MixerLayout.PageCount(9, 8));
+        Assert.Equal(1, LoupixDeck.Services.HomeDeckMixer.MixerLayout.PageCount(0, 8));
     }
 
     [Fact]
@@ -121,17 +139,26 @@ public class VolumeDialAndLiveDesktopTests
         var config = new LoupedeckConfig { Brightness = 80, ButtonsBrightness = 55 };
         var entries = LoupixDeck.Services.HomeDeckSettings.HomeDeckSettingsCatalog.Create(config);
 
-        Assert.Equal(2, entries.Count);
+        Assert.Equal(3, entries.Count);
         Assert.Equal("total-brightness", entries[0].Id);
         Assert.Equal(0, entries[0].DialIndex);
         Assert.Equal(80, entries[0].Read());
-        Assert.Equal("buttons-brightness", entries[1].Id);
+        Assert.Equal("bottom-buttons", entries[1].Id);
         Assert.Equal(1, entries[1].DialIndex);
         Assert.Equal(55, entries[1].Read());
+        Assert.Equal("screen-buttons", entries[2].Id);
+        Assert.Equal(2, entries[2].DialIndex);
+        Assert.Equal(55, entries[2].Read());
 
-        entries[1].Write(140);
-        Assert.Equal(100, config.ButtonsBrightness);
+        entries[1].Write(40);
+        Assert.Equal(40, config.BottomButtonsBrightness);
+        Assert.Equal(55, config.EffectiveScreenButtonsBrightness);
+        entries[2].Write(15);
+        Assert.Equal(15, config.ScreenButtonsBrightness);
+        Assert.Equal(40, config.EffectiveBottomButtonsBrightness);
         Assert.Equal(60, LoupixDeck.Services.HomeDeckSettings.HomeDeckSettingsCatalog.StepBy(55, 1));
+        Assert.Equal("HomeDeck.GoHome", LoupixDeck.Commands.HomeDeckGoHomeCommand.CommandName);
+        Assert.Equal(50, LoupixDeck.Services.HomeDeckSettings.ScreenButtonWake.Step(0, 100, 225));
     }
 
     private static int HomeDeckMixerServiceSlot(int dial) =>

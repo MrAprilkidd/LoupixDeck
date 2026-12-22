@@ -105,6 +105,14 @@ public partial class WallpaperSlot
     public partial int LiveDesktopMonitor { get; set; }
     partial void OnLiveDesktopMonitorChanged(int value) => RaiseChanged();
 
+    /// <summary>
+    /// Optional manual left-edge trim, 0–40. Null means auto: icon-free Wallpaper Engine
+    /// capture is left uncropped, and a fallback capture trims just past the desktop icons.
+    /// </summary>
+    [ObservableProperty]
+    public partial int? LiveDesktopCropLeftPercent { get; set; }
+    partial void OnLiveDesktopCropLeftPercentChanged(int? value) => RaiseChanged();
+
     /// <summary>Display name of the chosen clip, for the settings UI.</summary>
     [ObservableProperty]
     public partial string VideoName { get; set; }
@@ -287,6 +295,7 @@ public partial class WallpaperSlot
         LiveDesktopMirror = LiveDesktopMirror,
         LiveDesktopFps = LiveDesktopFps,
         LiveDesktopMonitor = LiveDesktopMonitor,
+        LiveDesktopCropLeftPercent = LiveDesktopCropLeftPercent,
         Scaling = Scaling,
         PositionX = PositionX,
         PositionY = PositionY,
@@ -307,6 +316,7 @@ public partial class WallpaperSlot
         LiveDesktopMirror = other.LiveDesktopMirror;
         LiveDesktopFps = other.LiveDesktopFps;
         LiveDesktopMonitor = other.LiveDesktopMonitor;
+        LiveDesktopCropLeftPercent = other.LiveDesktopCropLeftPercent;
         Scaling = other.Scaling;
         PositionX = other.PositionX;
         PositionY = other.PositionY;
@@ -326,6 +336,7 @@ public partial class WallpaperSlot
         LiveDesktopMirror = false;
         LiveDesktopFps = 15;
         LiveDesktopMonitor = 0;
+        LiveDesktopCropLeftPercent = null;
         Scaling = 100;
         PositionX = 0;
         PositionY = 0;

@@ -16,6 +16,7 @@ public sealed class LiveDesktopFrameStream : IWallpaperFrameStream
     private readonly int _height;
     private readonly int _fps;
     private readonly int _monitorIndex;
+    private readonly int? _cropLeftPercent;
     private readonly BitmapHelper.ScalingOption _scaling;
     private readonly int _frameBytes;
 
@@ -28,12 +29,13 @@ public sealed class LiveDesktopFrameStream : IWallpaperFrameStream
     private bool _hasFrame;
 
     public LiveDesktopFrameStream(int width, int height, int fps, int monitorIndex,
-        BitmapHelper.ScalingOption scaling)
+        BitmapHelper.ScalingOption scaling, int? cropLeftPercent = null)
     {
         _width = width;
         _height = height;
         _fps = LiveDesktopCapture.ClampFps(fps);
         _monitorIndex = Math.Max(0, monitorIndex);
+        _cropLeftPercent = cropLeftPercent;
         _scaling = scaling;
         _frameBytes = width * height * 4;
         _buffer = new byte[_frameBytes];
@@ -47,7 +49,7 @@ public sealed class LiveDesktopFrameStream : IWallpaperFrameStream
         if (!LiveDesktopCapture.IsSupported) return false;
 
         _bitmap = new SKBitmap(new SKImageInfo(_width, _height, SKColorType.Bgra8888, SKAlphaType.Opaque));
-        if (!LiveDesktopCapture.TryCapture(_monitorIndex, _width, _height, _scaling, _bitmap))
+        if (!LiveDesktopCapture.TryCapture(_monitorIndex, _width, _height, _scaling, _bitmap, _cropLeftPercent))
         {
             Console.WriteLine("[LiveDesktop] wallpaper host not found — falling back to the still wallpaper.");
             _bitmap.Dispose();
@@ -78,7 +80,7 @@ public sealed class LiveDesktopFrameStream : IWallpaperFrameStream
 
         _nextFrameAt = Stopwatch.GetTimestamp() + (long)(Stopwatch.Frequency / (double)_fps);
 
-        if (_bitmap != null && LiveDesktopCapture.TryCapture(_monitorIndex, _width, _height, _scaling, _bitmap))
+        if (_bitmap != null && LiveDesktopCapture.TryCapture(_monitorIndex, _width, _height, _scaling, _bitmap, _cropLeftPercent))
         {
             CopyBitmap();
             _hasFrame = true;

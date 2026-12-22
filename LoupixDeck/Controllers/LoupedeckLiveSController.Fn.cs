@@ -167,7 +167,7 @@ public partial class LoupedeckLiveSController
 
     private Avalonia.Media.Color ScaleLed(Avalonia.Media.Color color)
     {
-        int brightness = Math.Clamp(config.ButtonsBrightness, 0, 100);
+        int brightness = config.EffectiveBottomButtonsBrightness;
         if (brightness >= 100) return color;
         return Avalonia.Media.Color.FromRgb(
             (byte)(color.R * brightness / 100),

@@ -22,6 +22,40 @@ public static class LiveDesktopCapture
 
     public static int ClampFps(int fps) => Math.Clamp(fps <= 0 ? DefaultFps : fps, MinFps, MaxFps);
 
+    public const int MaxAutoCropLeftPercent = 35;
+
+    public static int ClampCropLeftPercent(int percent) => Math.Clamp(percent, 0, 40);
+
+    /// <summary>
+    /// Percent of monitor width to trim so the crop ends just past <paramref name="iconRight"/>,
+    /// plus a small margin, capped so a far icon cannot wipe the wallpaper.
+    /// </summary>
+    public static int CropPercentFromIconEdge(int iconRight, int monitorLeft, int monitorWidth,
+        int marginPx = 16, int maxPercent = MaxAutoCropLeftPercent)
+    {
+        if (monitorWidth <= 0) return 0;
+        int past = iconRight - monitorLeft + Math.Max(0, marginPx);
+        if (past <= 0) return 0;
+        int percent = (int)Math.Ceiling(past * 100.0 / monitorWidth);
+        return Math.Clamp(percent, 0, maxPercent);
+    }
+
+    /// <summary>Moves a source crop to the right by <paramref name="percent"/> of its width.</summary>
+    public static void TrimLeft(ref int cropX, ref int cropW, int percent)
+    {
+        percent = ClampCropLeftPercent(percent);
+        if (percent <= 0 || cropW <= 1) return;
+        int cut = Math.Max(1, cropW * percent / 100);
+        if (cut >= cropW) cut = cropW - 1;
+        cropX += cut;
+        cropW -= cut;
+    }
+
+    private static int _cropLeftPercent;
+    private static int? _manualCropLeftPercent;
+
+    internal static int CurrentCropLeftPercent => _cropLeftPercent;
+
     /// <summary>True when the bitmap has enough non-black pixels to be a real wallpaper frame.</summary>
     public static bool HasVisiblePixels(SKBitmap bitmap)
     {
@@ -51,12 +85,14 @@ public static class LiveDesktopCapture
     /// when capture is unavailable or the wallpaper host cannot be read. Never activates a window.
     /// </summary>
     public static bool TryCapture(int monitorIndex, int width, int height,
-        BitmapHelper.ScalingOption scaling, SKBitmap destination)
+        BitmapHelper.ScalingOption scaling, SKBitmap destination, int? cropLeftPercent = null)
     {
         if (destination == null || width <= 0 || height <= 0) return false;
         if (destination.Width != width || destination.Height != height) return false;
         if (!OperatingSystem.IsWindows()) return false;
 
+        _manualCropLeftPercent = cropLeftPercent.HasValue ? ClampCropLeftPercent(cropLeftPercent.Value) : null;
+        _cropLeftPercent = _manualCropLeftPercent ?? 0;
         try
         {
             return TryCaptureWindows(monitorIndex, width, height, scaling, destination);
@@ -80,59 +116,231 @@ public static class LiveDesktopCapture
         if (!TryGetMonitorRect(monitorIndex, out RECT monitor))
             monitor = default;
 
-        // Prefer the Wallpaper Engine DX11 child for this monitor. Capturing Progman or
-        // WorkerW composites SHELLDLL_DefView desktop icons on top of the wallpaper.
+        // Prefer the Wallpaper Engine window for this monitor. Main-monitor video
+        // wallpapers use WPEVideoWallpaper; DX11 wallpapers use WPEDesktopDX11Window.
         if (TryFindWpeWindow(monitor, out IntPtr wpe) && wpe != IntPtr.Zero)
         {
-            if (TryCaptureIconFree(wpe, width, height, destination))
+            if (TryCaptureIconFree(wpe, monitor, width, height, scaling, destination))
                 return true;
 
-            // A Wallpaper Engine window is present, so do not fall back to Progman or
-            // WorkerW. Those captures include the desktop icons.
-            LogCaptureFailure("Wallpaper Engine window found, icon-free capture failed");
+            LogCaptureFailure("Wallpaper Engine window found, icon-free capture failed " + DescribeWindow(wpe));
             return false;
         }
 
-        LogCaptureFailure("WPEDesktopDX11Window not found");
+        LogCaptureFailure("Wallpaper Engine window not found for this monitor");
 
-        // No WPE window: capture the WorkerW that sits behind DefView, still rejecting a
-        // frame that is entirely black. Never hide or toggle desktop icons.
-        if (TryFindWallpaperWorker(out IntPtr worker) && worker != IntPtr.Zero)
-            return TryCaptureHwnd(worker, monitor, width, height, scaling, destination, preferDwm: true);
+        // No WPE window: capture an icon-free WorkerW only when DefView is not its child.
+        if (TryFindWallpaperWorker(out IntPtr worker) && worker != IntPtr.Zero && !HasDesktopIcons(worker))
+            return TryCaptureHwnd(worker, monitor, width, height, scaling, destination, preferDwm: !IsChildWindow(worker));
 
         return false;
     }
 
-    private static bool TryCaptureIconFree(IntPtr hwnd, int width, int height, SKBitmap destination)
+    private static bool TryCaptureIconFree(IntPtr hwnd, RECT monitor, int width, int height,
+        BitmapHelper.ScalingOption scaling, SKBitmap destination)
     {
-        if (LiveDesktopGraphicsCapture.TryCapture(hwnd, destination, out string graphicsFailure)
-            && HasVisiblePixels(destination))
-        {
-            LastMethod = "GraphicsCapture";
-            _lastFailure = null;
-            return true;
-        }
-
-        LogCaptureFailure("GraphicsCapture on WPEDesktopDX11Window: " + (graphicsFailure ?? "black frame"));
-
         if (!GetWindowRect(hwnd, out RECT windowRect))
         {
-            LogCaptureFailure("GetWindowRect failed for WPEDesktopDX11Window");
+            LogCaptureFailure("GetWindowRect failed for " + DescribeWindow(hwnd));
             return false;
         }
 
         int srcW = Math.Max(1, windowRect.Right - windowRect.Left);
         int srcH = Math.Max(1, windowRect.Bottom - windowRect.Top);
-        if (TryCaptureDwmThumbnail(hwnd, srcW, srcH, 0, 0, srcW, srcH, width, height,
-                BitmapHelper.ScalingOption.Fill, destination)
+        int cropX = 0, cropY = 0, cropW = srcW, cropH = srcH;
+        if (monitor.Right > monitor.Left)
+        {
+            cropX = Math.Clamp(monitor.Left - windowRect.Left, 0, Math.Max(0, srcW - 1));
+            cropY = Math.Clamp(monitor.Top - windowRect.Top, 0, Math.Max(0, srcH - 1));
+            cropW = Math.Clamp(monitor.Right - monitor.Left, 1, srcW - cropX);
+            cropH = Math.Clamp(monitor.Bottom - monitor.Top, 1, srcH - cropY);
+        }
+
+        // Icon-free Wallpaper Engine capture needs no crop unless a manual override is set.
+        _cropLeftPercent = _manualCropLeftPercent ?? 0;
+        TrimLeft(ref cropX, ref cropW, _cropLeftPercent);
+
+        // Video and swapchain wallpaper windows often paint with PrintWindow and have no icons.
+        if (TryCaptureGdi(hwnd, srcW, srcH, cropX, cropY, cropW, cropH, width, height, scaling, destination)
             && HasVisiblePixels(destination))
         {
-            LastMethod = "DwmThumbnail";
+            LastMethod = "PrintWindow " + DescribeWindow(hwnd);
             _lastFailure = null;
+            Console.WriteLine("[Wallpaper] icon-free capture " + LastMethod);
+            return true;
+        }
+
+        LogCaptureFailure("PrintWindow black or failed on " + DescribeWindow(hwnd));
+
+        IntPtr parent = GetParent(hwnd);
+        IntPtr topLevel = IsChildWindow(hwnd) ? FindTopLevelAncestor(hwnd) : hwnd;
+        if (topLevel != IntPtr.Zero && !IsChildWindow(topLevel) && !HasDesktopIcons(topLevel))
+        {
+            if (LiveDesktopGraphicsCapture.TryCapture(topLevel, destination, out string graphicsFailure)
+                && HasVisiblePixels(destination))
+            {
+                LastMethod = "GraphicsCapture " + DescribeWindow(topLevel);
+                _lastFailure = null;
+                Console.WriteLine("[Wallpaper] icon-free capture " + LastMethod);
+                return true;
+            }
+
+            LogCaptureFailure("GraphicsCapture on " + DescribeWindow(topLevel) + ": " + (graphicsFailure ?? "black frame"));
+
+            if (GetWindowRect(topLevel, out RECT topRect))
+            {
+                int topW = Math.Max(1, topRect.Right - topRect.Left);
+                int topH = Math.Max(1, topRect.Bottom - topRect.Top);
+                if (TryCaptureDwmThumbnail(topLevel, topW, topH, 0, 0, topW, topH, width, height, scaling, destination)
+                    && HasVisiblePixels(destination))
+                {
+                    LastMethod = "DwmThumbnail " + DescribeWindow(topLevel);
+                    _lastFailure = null;
+                    Console.WriteLine("[Wallpaper] icon-free capture " + LastMethod);
+                    return true;
+                }
+            }
+        }
+        else if (IsChildWindow(hwnd))
+        {
+            LogCaptureFailure("Skipping GraphicsCapture and DwmRegisterThumbnail for child " + DescribeWindow(hwnd)
+                + " parent=" + parent.ToString("X"));
+        }
+
+        // Icon-free WorkerW: PrintWindow only when DefView is not inside it.
+        if (parent != IntPtr.Zero && !HasDesktopIcons(parent)
+            && TryCaptureGdi(parent, srcW, srcH, cropX, cropY, cropW, cropH, width, height, scaling, destination)
+            && HasVisiblePixels(destination))
+        {
+            LastMethod = "PrintWindow " + DescribeWindow(parent);
+            _lastFailure = null;
+            Console.WriteLine("[Wallpaper] icon-free capture " + LastMethod);
             return true;
         }
 
         return false;
+    }
+
+    private static int _lastAutoCropPercent = -1;
+
+    private static int DetectDesktopIconCropPercent(RECT monitor)
+    {
+        if (monitor.Right <= monitor.Left) return 0;
+
+        IntPtr defView = FindDesktopDefView();
+        if (defView == IntPtr.Zero) return 0;
+        IntPtr list = FindWindowEx(defView, IntPtr.Zero, "SysListView32", "FolderView");
+        if (list == IntPtr.Zero)
+            list = FindWindowEx(defView, IntPtr.Zero, "SysListView32", null);
+        if (list == IntPtr.Zero) return 0;
+
+        int count = SendMessage(list, LvmGetItemCount, IntPtr.Zero, IntPtr.Zero).ToInt32();
+        if (count <= 0) return 0;
+
+        int spacing = SendMessage(list, LvmGetItemSpacing, IntPtr.Zero, IntPtr.Zero).ToInt32();
+        int iconWidth = spacing & 0xFFFF;
+        if (iconWidth < 32) iconWidth = 76;
+
+        GetWindowThreadProcessId(list, out uint pid);
+        if (pid == 0) return 0;
+
+        IntPtr process = OpenProcess(ProcessVmOperation | ProcessVmRead | ProcessVmWrite | ProcessQueryInformation, false, pid);
+        if (process == IntPtr.Zero)
+        {
+            LogCaptureFailure("OpenProcess failed for desktop icon positions");
+            return 0;
+        }
+
+        IntPtr remote = IntPtr.Zero;
+        try
+        {
+            remote = VirtualAllocEx(process, IntPtr.Zero, (UIntPtr)8, MemCommit | MemReserve, PageReadWrite);
+            if (remote == IntPtr.Zero) return 0;
+
+            int monitorWidth = monitor.Right - monitor.Left;
+            int leftLimit = monitor.Left + monitorWidth * MaxAutoCropLeftPercent / 100;
+            int furthest = monitor.Left;
+            bool found = false;
+            var point = new byte[8];
+
+            for (int i = 0; i < count; i++)
+            {
+                SendMessage(list, LvmGetItemPosition, (IntPtr)i, remote);
+                if (!ReadProcessMemory(process, remote, point, (UIntPtr)point.Length, out _))
+                    continue;
+
+                int x = BitConverter.ToInt32(point, 0);
+                int y = BitConverter.ToInt32(point, 4);
+                var screen = new POINT { X = x, Y = y };
+                ClientToScreen(list, ref screen);
+                if (screen.X < monitor.Left - iconWidth || screen.X > leftLimit) continue;
+                if (screen.Y < monitor.Top - iconWidth || screen.Y > monitor.Bottom) continue;
+
+                furthest = Math.Max(furthest, screen.X + iconWidth);
+                found = true;
+            }
+
+            if (!found) return 0;
+            int percent = CropPercentFromIconEdge(furthest, monitor.Left, monitorWidth);
+            if (percent != _lastAutoCropPercent)
+            {
+                _lastAutoCropPercent = percent;
+                Console.WriteLine($"[Wallpaper] auto left crop {percent}% past desktop icons at x={furthest}");
+            }
+            return percent;
+        }
+        finally
+        {
+            if (remote != IntPtr.Zero) VirtualFreeEx(process, remote, UIntPtr.Zero, MemRelease);
+            CloseHandle(process);
+        }
+    }
+
+    private static IntPtr FindDesktopDefView()
+    {
+        IntPtr progman = FindWindow("Progman", null);
+        if (progman != IntPtr.Zero)
+        {
+            IntPtr defView = FindWindowEx(progman, IntPtr.Zero, "SHELLDLL_DefView", null);
+            if (defView != IntPtr.Zero) return defView;
+        }
+
+        IntPtr found = IntPtr.Zero;
+        EnumWindows((hwnd, _) =>
+        {
+            found = FindWindowEx(hwnd, IntPtr.Zero, "SHELLDLL_DefView", null);
+            return found == IntPtr.Zero;
+        }, IntPtr.Zero);
+        return found;
+    }
+
+    private static bool IsChildWindow(IntPtr hwnd) =>
+        hwnd != IntPtr.Zero && (GetWindowLong(hwnd, GwlStyle) & WsChild) != 0;
+
+    private static bool HasDesktopIcons(IntPtr hwnd) =>
+        hwnd != IntPtr.Zero && FindWindowEx(hwnd, IntPtr.Zero, "SHELLDLL_DefView", null) != IntPtr.Zero;
+
+    private static IntPtr FindTopLevelAncestor(IntPtr hwnd)
+    {
+        IntPtr current = hwnd;
+        for (int i = 0; i < 8 && current != IntPtr.Zero; i++)
+        {
+            if (!IsChildWindow(current)) return current;
+            IntPtr parent = GetParent(current);
+            if (parent == IntPtr.Zero) return current;
+            current = parent;
+        }
+
+        return current;
+    }
+
+    private static string DescribeWindow(IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero) return "hwnd=0";
+        var cls = new System.Text.StringBuilder(128);
+        GetClassName(hwnd, cls, cls.Capacity);
+        IntPtr parent = GetParent(hwnd);
+        return $"class={cls} hwnd=0x{hwnd.ToInt64():X} parent=0x{parent.ToInt64():X}";
     }
 
     private static string _lastFailure;
@@ -162,6 +370,10 @@ public static class LiveDesktopCapture
         int cropY = Math.Clamp(monitor.Top - windowRect.Top, 0, Math.Max(0, srcH - 1));
         int cropW = Math.Clamp(monitor.Right - monitor.Left, 1, srcW - cropX);
         int cropH = Math.Clamp(monitor.Bottom - monitor.Top, 1, srcH - cropY);
+        // Fallback capture may include desktop icons. Auto-trim just past the left icon column
+        // unless the slot set an explicit LiveDesktopCropLeftPercent.
+        _cropLeftPercent = _manualCropLeftPercent ?? DetectDesktopIconCropPercent(monitor);
+        TrimLeft(ref cropX, ref cropW, _cropLeftPercent);
 
         string graphicsFailure = null;
         if (preferDwm && LiveDesktopGraphicsCapture.TryCapture(hwnd, destination, out graphicsFailure)
@@ -395,8 +607,7 @@ public static class LiveDesktopCapture
                 var title = new System.Text.StringBuilder(256);
                 GetClassName(child, cls, cls.Capacity);
                 GetWindowText(child, title, title.Capacity);
-                if (cls.ToString().Equals("WPEDesktopDX11Window", StringComparison.OrdinalIgnoreCase) ||
-                    title.ToString().Equals("WPELiveWallpaper", StringComparison.OrdinalIgnoreCase))
+                if (IsWallpaperEngineWindow(child, cls.ToString(), title.ToString()))
                 {
                     Consider(child);
                 }
@@ -420,6 +631,30 @@ public static class LiveDesktopCapture
 
         found = best;
         return found != IntPtr.Zero;
+    }
+
+    private static bool IsWallpaperEngineWindow(IntPtr hwnd, string className, string title)
+    {
+        if (className.Equals("WPEVideoWallpaper", StringComparison.OrdinalIgnoreCase) ||
+            className.Equals("WPEDesktopDX11Window", StringComparison.OrdinalIgnoreCase) ||
+            title.Equals("WPELiveWallpaper", StringComparison.OrdinalIgnoreCase) ||
+            className.StartsWith("WPE", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        GetWindowThreadProcessId(hwnd, out uint pid);
+        if (pid == 0) return false;
+        try
+        {
+            using var process = System.Diagnostics.Process.GetProcessById((int)pid);
+            string name = process.ProcessName;
+            return name.Equals("wallpaper32", StringComparison.OrdinalIgnoreCase) ||
+                   name.Equals("wallpaper64", StringComparison.OrdinalIgnoreCase) ||
+                   name.Equals("wallpaper", StringComparison.OrdinalIgnoreCase);
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
     }
 
     private static bool TryFindWallpaperWorker(out IntPtr worker)
@@ -660,6 +895,55 @@ public static class LiveDesktopCapture
 
     [DllImport("user32.dll")]
     private static extern bool GetWindowRect(IntPtr window, out RECT rect);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetParent(IntPtr window);
+
+    [DllImport("user32.dll")]
+    private static extern int GetWindowLong(IntPtr window, int index);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    private static extern bool ClientToScreen(IntPtr window, ref POINT point);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr OpenProcess(uint access, bool inherit, uint processId);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr VirtualAllocEx(IntPtr process, IntPtr address, UIntPtr size, uint allocation, uint protect);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool VirtualFreeEx(IntPtr process, IntPtr address, UIntPtr size, uint freeType);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool ReadProcessMemory(IntPtr process, IntPtr address, byte[] buffer, UIntPtr size, out UIntPtr read);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool CloseHandle(IntPtr handle);
+
+    private const int LvmGetItemCount = 0x1004;
+    private const int LvmGetItemPosition = 0x1010;
+    private const int LvmGetItemSpacing = 0x1033;
+    private const uint ProcessVmOperation = 0x0008;
+    private const uint ProcessVmRead = 0x0010;
+    private const uint ProcessVmWrite = 0x0020;
+    private const uint ProcessQueryInformation = 0x0400;
+    private const uint MemCommit = 0x1000;
+    private const uint MemReserve = 0x2000;
+    private const uint MemRelease = 0x8000;
+    private const uint PageReadWrite = 0x04;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct POINT
+    {
+        public int X;
+        public int Y;
+    }
+
+    private const int GwlStyle = -16;
+    private const int WsChild = 0x40000000;
 
     [DllImport("user32.dll")]
     private static extern bool IsWindowVisible(IntPtr window);

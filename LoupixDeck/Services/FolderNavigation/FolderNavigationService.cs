@@ -156,7 +156,7 @@ public sealed class FolderNavigationService(DeviceGeometry geometry) : IFolderNa
         foreach (var entry in entries)
         {
             // Reserved, and out-of-grid entries would land on a side strip or throw.
-            if (entry.SlotIndex == Grid.BackSlotIndex) continue;
+            if (entry.SlotIndex == Grid.BackSlotIndex && provider.UsesHostBackSlot) continue;
             if (!Grid.IsGridSlot(entry.SlotIndex)) continue;
             dict[entry.SlotIndex] = entry;
         }

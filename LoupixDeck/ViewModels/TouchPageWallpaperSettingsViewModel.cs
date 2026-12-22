@@ -573,7 +573,8 @@ public class TouchPageWallpaperSettingsViewModel : DialogViewModelBase<TouchButt
         }
 
         if (LoupixDeck.Services.LiveWallpaper.LiveDesktopCapture.TryCapture(
-                slot.LiveDesktopMonitor, _mainWidth, _mainHeight, slot.ScalingOption, _livePreview))
+                slot.LiveDesktopMonitor, _mainWidth, _mainHeight, slot.ScalingOption, _livePreview,
+                slot.LiveDesktopCropLeftPercent))
             return _livePreview;
 
         return BitmapHelper.GetOrBakeSlot(slot, _mainWidth, _mainHeight);

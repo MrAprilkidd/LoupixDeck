@@ -59,7 +59,14 @@ public sealed class SettingsFolderProvider : IFolderProvider
                 Text = $"{entry.Label}\n{percent}%",
                 TextSize = 12,
                 Bold = true,
-                BackColor = Avalonia.Media.Color.FromRgb(24, 48, 72),
+                BackColor = Avalonia.Media.Colors.Transparent,
+                Render = canvas =>
+                {
+                    int w = canvas.Width;
+                    int h = canvas.Height;
+                    canvas.FillRoundedRectangle(3, 3, w - 6, h - 6, 8, new PluginSdk.PluginColor(0, 0, 0, 70));
+                    canvas.DrawRoundedRectangle(2, 2, w - 4, h - 4, 8, 2, PluginSdk.PluginColor.White);
+                },
                 TextColor = Avalonia.Media.Colors.White
             });
         }

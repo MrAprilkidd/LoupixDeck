@@ -533,11 +533,28 @@ public partial class LoupedeckConfig : ObservableObject
     public partial int Brightness { get; set; } = 100;
 
     /// <summary>
-    /// Tile, icon, and LED brightness as a percent of full (0–100). Independent of
-    /// <see cref="Brightness"/>, which dims the whole panel including the live wallpaper.
+    /// Legacy combined button brightness. Older configs store this one value. New configs
+    /// keep it as the fallback when <see cref="BottomButtonsBrightness"/> or
+    /// <see cref="ScreenButtonsBrightness"/> has not been saved yet.
     /// </summary>
     [ObservableProperty]
     public partial int ButtonsBrightness { get; set; } = 100;
+
+    /// <summary>Physical bottom LED button brightness, 0–100. Null means use <see cref="ButtonsBrightness"/>.</summary>
+    [ObservableProperty]
+    public partial int? BottomButtonsBrightness { get; set; }
+
+    /// <summary>Touchscreen tile opacity, 0–100. Null means use <see cref="ButtonsBrightness"/>.</summary>
+    [ObservableProperty]
+    public partial int? ScreenButtonsBrightness { get; set; }
+
+    [JsonIgnore]
+    public int EffectiveBottomButtonsBrightness =>
+        Math.Clamp(BottomButtonsBrightness ?? ButtonsBrightness, 0, 100);
+
+    [JsonIgnore]
+    public int EffectiveScreenButtonsBrightness =>
+        Math.Clamp(ScreenButtonsBrightness ?? ButtonsBrightness, 0, 100);
 
     // Ordered dithering when downsampling to the panel's RGB565 framebuffer. Trades the
     // hard steps of a gradient for a fine pattern the eye averages into intermediate tones.

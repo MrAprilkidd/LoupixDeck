@@ -16,6 +16,7 @@ public sealed class HomeDeckSettingEntry
 public static class HomeDeckSettingsCatalog
 {
     public const int Step = 5;
+    public const string ScreenButtonsId = "screen-buttons";
 
     public static IReadOnlyList<HomeDeckSettingEntry> Create(LoupedeckConfig config) =>
     [
@@ -32,13 +33,24 @@ public static class HomeDeckSettingsCatalog
         },
         new HomeDeckSettingEntry
         {
-            Id = "buttons-brightness",
-            Label = "Buttons Brightness",
+            Id = "bottom-buttons",
+            Label = "Bottom Buttons",
             DialIndex = 1,
-            Read = () => Clamp(config?.ButtonsBrightness ?? 100),
+            Read = () => config?.EffectiveBottomButtonsBrightness ?? 100,
             Write = value =>
             {
-                if (config != null) config.ButtonsBrightness = Clamp(value);
+                if (config != null) config.BottomButtonsBrightness = Clamp(value);
+            }
+        },
+        new HomeDeckSettingEntry
+        {
+            Id = ScreenButtonsId,
+            Label = "Screen Buttons",
+            DialIndex = 2,
+            Read = () => config?.EffectiveScreenButtonsBrightness ?? 100,
+            Write = value =>
+            {
+                if (config != null) config.ScreenButtonsBrightness = Clamp(value);
             }
         }
     ];

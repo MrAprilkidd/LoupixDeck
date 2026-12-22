@@ -15,6 +15,11 @@ public interface IFolderProvider
     /// </summary>
     bool UsesHomeExit => false;
 
+    /// <summary>
+    /// When false, the host leaves the bottom-left slot to this folder instead of drawing Back or Home.
+    /// </summary>
+    bool UsesHostBackSlot => true;
+
     IReadOnlyList<FolderEntry> BuildEntries();
 
     IReadOnlyDictionary<int, RotaryOverride> RotaryOverrides { get; }

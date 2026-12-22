@@ -1427,7 +1427,6 @@ public static class BitmapHelper
         // ResolveWallpaper bakes the 480×270 bitmap from the page's asset on demand.
         var (wallpaperToUse, opacityToUse) = ResolveWallpaper(config);
         ApplyTileOutlineSetting(config);
-        ApplyButtonBrightness(config);
 
         // All SkiaSharp drawing happens under the shared render gate so it can never
         // overlap another render/convert running on a different thread (see
@@ -1770,12 +1769,16 @@ public static class BitmapHelper
     public static void ApplyTileOutlineSetting(LoupedeckConfig config) =>
         ShowsTileOutlines = config?.ActiveWorkspace?.TileOutlines ?? false;
 
-    /// <summary>Tile and icon brightness, 0–100. Wallpaper is drawn before this scale is applied.</summary>
+    /// <summary>Current touchscreen overlay opacity, 0–100. Wallpaper is drawn before this alpha.</summary>
     public static int ButtonsBrightness { get; private set; } = 100;
 
-    /// <summary>Reads <see cref="LoupedeckConfig.ButtonsBrightness"/> for the next key renders.</summary>
+    /// <summary>Reads the live screen-button opacity for the next key renders.</summary>
     public static void ApplyButtonBrightness(LoupedeckConfig config) =>
-        ButtonsBrightness = Math.Clamp(config?.ButtonsBrightness ?? 100, 0, 100);
+        ButtonsBrightness = Math.Clamp(config?.EffectiveScreenButtonsBrightness ?? 100, 0, 100);
+
+    /// <summary>Sets the opacity actually drawn, including wake and fade.</summary>
+    public static void SetScreenButtonOpacity(int opacity) =>
+        ButtonsBrightness = Math.Clamp(opacity, 0, 100);
 
     private static int BeginButtonBrightness(SKCanvas canvas, int width, int height)
     {
@@ -3359,7 +3362,6 @@ public static class BitmapHelper
         var bitmap = new SKBitmap(width, height);
         using var canvas = new SKCanvas(bitmap);
 
-        ApplyButtonBrightness(config);
         DrawWallpaperOrColor(canvas, config, slotIndex, width, height, gridColumns, entry.BackColor, wallpaperSource);
         int brightness = BeginButtonBrightness(canvas, width, height);
 
@@ -3447,14 +3449,48 @@ public static class BitmapHelper
         var bitmap = new SKBitmap(width, height);
         using var canvas = new SKCanvas(bitmap);
 
-        ApplyButtonBrightness(config);
-        DrawFolderBackTileBackground(canvas, ResolveWallpaper(config).wallpaper, wallpaperSource, width, height);
+        DrawHomeTileBackground(canvas, config, wallpaperSource, width, height);
         int brightness = BeginButtonBrightness(canvas, width, height);
+        DrawLightTileScrim(canvas, width, height);
         DrawFolderHomeHouse(canvas, width, height);
+        DrawTileOutline(canvas, width, height);
         EndButtonBrightness(canvas, brightness);
 
         canvas.Flush();
         return bitmap;
+    }
+
+    private static void DrawHomeTileBackground(SKCanvas canvas, LoupedeckConfig config, SKRectI? wallpaperSource,
+        int width, int height)
+    {
+        var (wallpaper, _) = ResolveWallpaper(config);
+        if (ReferenceEquals(wallpaper, WallpaperBehindKeys) || wallpaper == null)
+        {
+            canvas.Clear(SKColors.Transparent);
+            return;
+        }
+
+        if (wallpaperSource is { } source)
+        {
+            canvas.DrawBitmap(wallpaper,
+                new SKRect(source.Left, source.Top, source.Right, source.Bottom),
+                new SKRect(0, 0, width, height),
+                WallpaperSampling(canvas), paint: null);
+            return;
+        }
+
+        canvas.Clear(SKColors.Transparent);
+    }
+
+    private static void DrawLightTileScrim(SKCanvas canvas, int width, int height)
+    {
+        float inset = Math.Max(2f, Math.Min(width, height) * 0.04f);
+        using var paint = new SKPaint
+        {
+            Color = new SKColor(0, 0, 0, 70),
+            IsAntialias = true
+        };
+        canvas.DrawRoundRect(new SKRect(inset, inset, width - inset, height - inset), 8, 8, paint);
     }
 
     private static void DrawFolderHomeHouse(SKCanvas canvas, int width, int height)

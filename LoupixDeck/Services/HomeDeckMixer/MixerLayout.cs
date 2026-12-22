@@ -2,15 +2,22 @@ using LoupixDeck.Services.FolderNavigation;
 
 namespace LoupixDeck.Services.HomeDeckMixer;
 
+/// <summary>Which mixer page the bottom-row tabs are showing.</summary>
+public enum MixerTab
+{
+    Apps,
+    Inputs,
+    Outputs
+}
+
 /// <summary>
-/// Loupedeck Live mixer geometry: apps fill every key above the bottom row,
-/// the bottom-left key is Home, and the rest of the bottom row holds system channels.
+/// Loupedeck Live mixer geometry: slots 0–7 show the active tab, and the bottom row
+/// is Apps, Inputs, Outputs, with the last slot left empty. Home is the physical
+/// far-left circle button.
 /// </summary>
 public static class MixerLayout
 {
-    public const int HomeSlotFallback = 8;
-
-    public static int[] AppSlots(FolderGrid grid)
+    public static int[] ContentSlots(FolderGrid grid)
     {
         int bottom = grid.Columns * Math.Max(0, grid.Rows - 1);
         var slots = new List<int>();
@@ -19,25 +26,22 @@ public static class MixerLayout
         return slots.ToArray();
     }
 
-    public static int[] SystemSlots(FolderGrid grid)
-    {
-        var slots = new List<int>();
-        int start = grid.Columns * Math.Max(0, grid.Rows - 1);
-        for (int i = start; i < grid.GridSlots; i++)
-        {
-            if (i == grid.BackSlotIndex) continue;
-            slots.Add(i);
-        }
+    public static int AppsSlot(FolderGrid grid) => TabSlot(grid, 0);
 
-        return slots.ToArray();
+    public static int InputsSlot(FolderGrid grid) => TabSlot(grid, 1);
+
+    public static int OutputsSlot(FolderGrid grid) => TabSlot(grid, 2);
+
+    public static int PageCount(int count, int pageSize)
+    {
+        pageSize = Math.Max(1, pageSize);
+        if (count <= 0) return 1;
+        return Math.Max(1, (int)Math.Ceiling(count / (double)pageSize));
     }
 
-    public static int PageCount(int appCount, int systemCount, int appPageSize, int systemPageSize)
+    private static int TabSlot(FolderGrid grid, int offsetFromApps)
     {
-        int apps = Math.Max(1, (int)Math.Ceiling(Math.Max(appCount, 1) / (double)Math.Max(1, appPageSize)));
-        int system = Math.Max(1, (int)Math.Ceiling(Math.Max(systemCount, 1) / (double)Math.Max(1, systemPageSize)));
-        if (appCount == 0) apps = 1;
-        if (systemCount == 0) system = 1;
-        return Math.Max(apps, system);
+        int slot = grid.BackSlotIndex + offsetFromApps;
+        return slot < grid.GridSlots ? slot : -1;
     }
 }
