@@ -81,4 +81,8 @@
     <PackageReference Include="System.Numerics.Tensors" />
     <PackageReference Include="Tmds.DBus" />
   </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="LoupixDeck.Macros.Tests" />
+  </ItemGroup>
 </Project>

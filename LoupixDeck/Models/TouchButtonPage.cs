@@ -172,7 +172,7 @@ public sealed partial class TouchButtonPage : ButtonPageBase, IWheelModeHost
     /// True when the page draws a background of its own: a still image or generated fill in any
     /// slot, or a clip in the main or the landscape slot. A page without one shows an earlier page's background.
     /// </summary>
-    public bool HasOwnBackground() => HasAnyWallpaper || (MainWallpaper?.HasVideo ?? false) ||
+    public bool HasOwnBackground() => HasAnyWallpaper || (MainWallpaper?.HasAnimatedBackground ?? false) ||
                                        (Geometry.HasOrientations && (LandscapeWallpaper?.HasVideo ?? false));
 
     /// <summary>

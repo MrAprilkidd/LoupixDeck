@@ -97,6 +97,9 @@ public interface IPageManager
     void ReplaceRotaryButtonPage(RotarySide side, string json);
 
     void RefreshTouchButtons();
+
+    /// <summary>Pads <paramref name="page"/> so side-strip slots exist on devices that have them.</summary>
+    void EnsureSideStripSlots(TouchButtonPage page);
     void RefreshSimpleButtons();
 
     /// <summary>Fired when a rotary page changes: (side, previousIndex, newIndex).</summary>
@@ -407,6 +410,7 @@ public class PageManager : IPageManager
         }
 
         CurrentTouchButtonPage.Selected = true;
+        EnsureSideStripSlots(CurrentTouchButtonPage);
 
         TouchLayoutChanged?.Invoke();
 
@@ -1063,6 +1067,20 @@ public class PageManager : IPageManager
         {
             Console.WriteLine($"Folder '{folder.Name}': key {tileIndex} is covered by a navigation tile and no free key was left to move its content to.");
         }
+    }
+
+    /// <summary>
+    /// Pads a page to the device's touch-slot count so Loupedeck Live / Razer side strips
+    /// (indices 12 and 13) exist for the desktop preview bindings.
+    /// </summary>
+    public void EnsureSideStripSlots(TouchButtonPage page)
+    {
+        if (page?.TouchButtons == null) return;
+        int keyCount = _deviceService.TouchButtonCount;
+        if (keyCount <= 0) return;
+
+        for (int i = page.TouchButtons.Count; i < keyCount; i++)
+            page.TouchButtons.Add(new TouchButton(i));
     }
 
 }

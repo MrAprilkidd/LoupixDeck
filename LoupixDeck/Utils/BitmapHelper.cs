@@ -1352,7 +1352,7 @@ public static class BitmapHelper
             return inherited;
 
         if (config.ActiveProfile?.DefaultWallpaper is { } profileSlot &&
-            (profileSlot.HasImage || profileSlot.HasVideo || profileSlot.HasFill))
+            (profileSlot.HasImage || profileSlot.HasVideo || profileSlot.HasFill || profileSlot.HasLiveDesktop))
         {
             ProfileWallpaperPage.MainWallpaper = profileSlot;
             return ProfileWallpaperPage;
@@ -1388,7 +1388,7 @@ public static class BitmapHelper
         // A clip's last frame wins over the slot's still image, the same way the clip itself does.
         // Falls through to the still image when the clip has not played on this panel yet.
         WallpaperSlot slot = page.MainWallpaper;
-        if (slot is { HasVideo: true, VideoStill: { } still } && still.Width == width && still.Height == height)
+        if (slot is { HasAnimatedBackground: true, VideoStill: { } still } && still.Width == width && still.Height == height)
             return (still, slot.Opacity);
 
         var baked = GetOrBakeSlot(slot, width, height);

@@ -177,7 +177,7 @@ internal sealed class Lp5ActionResolver
             "$DefaultWin___MediaPrevTrack" => new Lp5Resolution("System.KeyCombination(PrevTrack)"),
             "$DefaultWin___MediaStop" => new Lp5Resolution("System.KeyCombination(MediaStop)"),
             // The press ("reset") of Loupedeck's volume dial toggles mute.
-            "$DefaultWin___ResetVolume" => new Lp5Resolution("System.KeyCombination(Mute)"),
+            "$DefaultWin___ResetVolume" => new Lp5Resolution("Audio.Volume(@default)"),
             // Loupedeck's "Windows actions" opens Quick Settings, which is Win+A.
             "$DefaultWin___WindowsActions" => new Lp5Resolution("System.KeyCombination(Win+A)"),
             "$@Generic___@MouseClick" => new Lp5Resolution("System.MouseClick(Left)"),
@@ -227,8 +227,8 @@ internal sealed class Lp5ActionResolver
             }
             else if (rotateRef == "$DefaultWin___Volume")
             {
-                left = "System.KeyCombination(VolumeDown)";
-                right = "System.KeyCombination(VolumeUp)";
+                left = "Audio.Volume(@default)";
+                right = "Audio.Volume(@default)";
             }
             else if (Lp5PluginActions.AdjustmentPair(rotateRef) is { } pair)
             {

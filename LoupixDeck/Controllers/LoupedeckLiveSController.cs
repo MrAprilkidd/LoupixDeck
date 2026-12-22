@@ -1271,6 +1271,9 @@ public partial class LoupedeckLiveSController(
         // others. See the bottom-left-button-always-green investigation.
         await TryDeviceIo("re-applying the LED colours", ReapplySimpleButtonColors);
 
+        // Older Live configs can lack slots 12/13; the desktop preview binds those indices.
+        pageManager.EnsureSideStripSlots(config.CurrentTouchButtonPage);
+
         // Paint the initial segmented rotary labels onto the side strips (Razer).
         await TryDeviceIo("drawing the side strips", () => RedrawSideStrips());
 
@@ -1530,6 +1533,7 @@ public partial class LoupedeckLiveSController(
             ? LoupedeckDevice.Device.RazerStreamControllerDevice.LeftSideIndex
             : LoupedeckDevice.Device.RazerStreamControllerDevice.RightSideIndex;
 
+        pageManager.EnsureSideStripSlots(config.CurrentTouchButtonPage);
         var slotButton = config.CurrentTouchButtonPage?.TouchButtons?.FindByIndex(slotIndex);
 
         // A playing video wallpaper rewrites the whole panel every frame, strips included, so a
@@ -1561,7 +1565,15 @@ public partial class LoupedeckLiveSController(
         // push below and held by the UI binding.
         slotButton?.RenderedImage = strip;
 
-        await device.DrawTouchSlot(slotIndex, strip);
+        try
+        {
+            await device.DrawTouchSlot(slotIndex, strip);
+        }
+        catch (Exception ex)
+        {
+            // The desktop preview already has the strip; a disconnected device must not blank it.
+            Console.WriteLine($"Side-strip device push failed ({side}): {ex.Message}");
+        }
     }
 
     /// <summary>

@@ -263,6 +263,29 @@
                         </StackPanel>
                     </StackPanel>
 
+                    <CheckBox Content="{loc:Tr Wallpaper_LiveDesktop}"
+                              IsVisible="{Binding SupportsVideo}"
+                              IsChecked="{Binding LiveDesktopMirror, Mode=TwoWay}" />
+                    <TextBlock Classes="hint" TextWrapping="Wrap"
+                               IsVisible="{Binding SupportsVideo}"
+                               Text="{loc:Tr Wallpaper_LiveDesktopHint}" />
+                    <Grid ColumnDefinitions="80,*" RowDefinitions="Auto,Auto" RowSpacing="6"
+                          IsVisible="{Binding HasActiveLiveDesktop}">
+                        <TextBlock Grid.Row="0" Grid.Column="0" Classes="label" Text="{loc:Tr Wallpaper_LiveDesktopMonitor}"
+                                   VerticalAlignment="Center" />
+                        <NumericUpDown Grid.Row="0" Grid.Column="1" Width="150" Minimum="0" Maximum="8" Increment="1"
+                                       FormatString="0"
+                                       Value="{Binding LiveDesktopMonitor, Mode=TwoWay}" />
+                        <TextBlock Grid.Row="1" Grid.Column="0" Classes="label" Text="{loc:Tr Wallpaper_FrameRate}"
+                                   VerticalAlignment="Center" />
+                        <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                            <NumericUpDown Width="150" Minimum="5" Maximum="30" Increment="1"
+                                           FormatString="0"
+                                           Value="{Binding LiveDesktopFps, Mode=TwoWay}" />
+                            <TextBlock Classes="label" Text="{loc:Tr Wallpaper_Fps}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
+
                     <!-- Selected file, and the one control that is video-only. -->
                     <TextBlock Classes="value" TextTrimming="CharacterEllipsis"
                                Text="{Binding SelectedMediaName}" />
@@ -270,7 +293,7 @@
                     <!-- Video-only settings. Fit/Fill/Stretch map onto ffmpeg's scaler; the
                          remaining ScalingOption values have no video meaning. -->
                     <Grid ColumnDefinitions="80,*" RowDefinitions="Auto,Auto" RowSpacing="6"
-                          IsVisible="{Binding HasActiveVideo}">
+                          IsVisible="{Binding HasActiveMotion}">
 
                         <TextBlock Grid.Row="0" Grid.Column="0" Classes="label" Text="{loc:Tr Wallpaper_Scaling}"
                                    VerticalAlignment="Center" />
@@ -279,8 +302,10 @@
                                    SelectedItem="{Binding SelectedWallpaperScalingOption, Mode=TwoWay}" />
 
                         <TextBlock Grid.Row="1" Grid.Column="0" Classes="label" Text="{loc:Tr Wallpaper_FrameRate}"
-                                   VerticalAlignment="Center" />
-                        <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                                   VerticalAlignment="Center"
+                                   IsVisible="{Binding HasActiveVideo}" />
+                        <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="8"
+                                    IsVisible="{Binding HasActiveVideo}">
                             <NumericUpDown Width="150" Minimum="1" Maximum="60" Increment="1"
                                            FormatString="0"
                                            Value="{Binding VideoFps, Mode=TwoWay}" />

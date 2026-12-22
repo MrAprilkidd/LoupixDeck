@@ -40,7 +40,7 @@ public sealed class WallpaperAnimationSource : IAnimationSource, IDisposable
     // The page-name tile on a key, read under the Skia gate while composing a frame.
     private readonly Func<int, SKBitmap> _temporaryTile;
 
-    private readonly VideoFrameStream _stream;
+    private readonly IWallpaperFrameStream _stream;
     private readonly FullDisplayFrameWriter _writer;
     private readonly TouchButtonForegroundCache _foregrounds;
 
@@ -82,6 +82,25 @@ public sealed class WallpaperAnimationSource : IAnimationSource, IDisposable
         string absoluteVideoPath,
         int fps,
         BitmapHelper.ScalingOption scaling)
+        : this(device, config, slot, mayOwnDisplay, temporaryTile, fps,
+            new VideoFrameStream(absoluteVideoPath, device.Geometry.PanelWidth, device.Geometry.PanelHeight,
+                Math.Clamp(fps <= 0 ? 30 : fps, 1, 120), loop: true,
+                Environment.GetEnvironmentVariable("LOUPIX_WP_DEBUG") is "1" or "true" or "True",
+                "[Wallpaper]", scaling))
+    {
+    }
+
+    /// <summary>
+    /// Plays frames from <paramref name="stream"/> (a clip or a live desktop capture) behind the keys.
+    /// </summary>
+    public WallpaperAnimationSource(
+        LoupedeckDevice.Device.LoupedeckDevice device,
+        LoupedeckConfig config,
+        WallpaperSlot slot,
+        Func<bool> mayOwnDisplay,
+        Func<int, SKBitmap> temporaryTile,
+        int fps,
+        IWallpaperFrameStream stream)
     {
         _device = device;
         _config = config;
@@ -90,9 +109,7 @@ public sealed class WallpaperAnimationSource : IAnimationSource, IDisposable
         _temporaryTile = temporaryTile;
         _geometry = device.Geometry;
         _fps = Math.Clamp(fps <= 0 ? 30 : fps, 1, 120);
-
-        _stream = new VideoFrameStream(absoluteVideoPath, _geometry.PanelWidth, _geometry.PanelHeight,
-            _fps, loop: true, _debug, "[Wallpaper]", scaling);
+        _stream = stream ?? throw new ArgumentNullException(nameof(stream));
         _writer = new FullDisplayFrameWriter(device, _debug, "[Wallpaper]");
 
         var keySize = device.KeyCalibration.KeySize;
