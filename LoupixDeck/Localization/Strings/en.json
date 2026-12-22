@@ -37,7 +37,7 @@
   "CommandOption_FnLeft": "Fn (left)",
   "CommandOption_FnRight": "Fn (right)",
   "Command_UnavailableChip": "{0} (unavailable)",
-  "CommandPicker_Add":"+ Add  ⏎",
+  "CommandPicker_Add": "+ Add  ⏎",
   "CommandPicker_AddTheSelectedCommandTo": "Add the selected command to the selected action",
   "CommandPicker_CommandsCountFmt": "{0} commands",
   "CommandPicker_ExpandCollapseGroup": "Expand / collapse group",
@@ -832,7 +832,7 @@
   "PluginStore_UpdateHeadline": "Update {0} from {1} to {2}",
   "PluginStore_UpdateHintMany": "Updates for {0} plugins are available",
   "PluginStore_UpdateHintOne": "Plugin {0} {1} is available",
-  "Plugin_BuiltInCannotBeRemoved":"Built-in plugins cannot be removed.",
+  "Plugin_BuiltInCannotBeRemoved": "Built-in plugins cannot be removed.",
   "Plugin_CannotBeRemoved": "This plugin cannot be removed.",
   "Plugin_CouldNotCopy": "Could not copy the plugin into place: {0}",
   "Plugin_CouldNotReadZip": "Could not read the zip archive: {0}",
@@ -1570,7 +1570,6 @@
   "Diagnostics_PluginRequirementGoneFmt": "{0} no longer reports this requirement.",
   "Diagnostics_FixPluginRequirement": "Install what the plugin needs, then run the check again.",
   "Plugins_RequirementsRecheck": "Check again",
-
   "MainWindow_NewStarterProfile": "New profile from template…",
   "Settings_AddStarterProfile": "Add profile from template…",
   "Settings_AddStarterProfileHint": "Add a profile from a ready-made template that shows what Home Deck can do",
@@ -1846,5 +1845,12 @@
   "RemoteDecks_Cancel": "Cancel",
   "RemoteDecks_Paired": "“{0}” is paired.",
   "RemoteDecks_NoNetwork": "This computer is not connected to a network.",
-  "RemoteDecks_FirewallHint": "If a device cannot connect, allow Home Deck in this computer's firewall."
+  "RemoteDecks_FirewallHint": "If a device cannot connect, allow Home Deck in this computer's firewall.",
+  "TouchButton_IconScrim": "Dark tile backing",
+  "TouchButton_IconScrimHint": "Draws a dark translucent card behind icons and labels so they stay readable over a wallpaper or video.",
+  "TouchButton_ImageFit": "Fit",
+  "TouchButton_ImageIsBackground": "Full-tile background (do not shrink for the label)",
+  "TouchButton_ScalePercent": "Scale %",
+  "TouchButton_Padding": "Padding",
+  "Settings_UsePageAsProfileWallpaper": "Use current page as profile default wallpaper"
 }

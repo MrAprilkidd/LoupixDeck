@@ -116,6 +116,23 @@ public partial class ButtonState : ObservableObject
         }
     }
 
+    /// <summary>
+    /// Dark translucent card behind icons and labels so they stay readable over a
+    /// wallpaper or video. Off by default; omitted when false so older buttons load unchanged.
+    /// </summary>
+    [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
+    public bool IconScrim
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            OnPropertyChanged();
+            RaiseChanged();
+        }
+    }
+
     private ObservableCollection<LayerBase> _layers;
 
     public ObservableCollection<LayerBase> Layers

@@ -37,7 +37,7 @@
   "CommandOption_FnLeft": "Fn (links)",
   "CommandOption_FnRight": "Fn (rechts)",
   "Command_UnavailableChip": "{0} (nicht verfügbar)",
-  "CommandPicker_Add":"+ Hinzufügen  ⏎",
+  "CommandPicker_Add": "+ Hinzufügen  ⏎",
   "CommandPicker_AddTheSelectedCommandTo": "Den ausgewählten Befehl der ausgewählten Aktion hinzufügen",
   "CommandPicker_CommandsCountFmt": "{0} Befehle",
   "CommandPicker_ExpandCollapseGroup": "Gruppe aus- / einklappen",
@@ -832,7 +832,7 @@
   "PluginStore_UpdateHeadline": "{0} von {1} auf {2} aktualisieren",
   "PluginStore_UpdateHintMany": "Updates für {0} Plugins sind verfügbar",
   "PluginStore_UpdateHintOne": "Plugin {0} {1} ist verfügbar",
-  "Plugin_BuiltInCannotBeRemoved":"Mitgelieferte Plugins lassen sich nicht entfernen.",
+  "Plugin_BuiltInCannotBeRemoved": "Mitgelieferte Plugins lassen sich nicht entfernen.",
   "Plugin_CannotBeRemoved": "Dieses Plugin lässt sich nicht entfernen.",
   "Plugin_CouldNotCopy": "Das Plugin konnte nicht an seinen Platz kopiert werden: {0}",
   "Plugin_CouldNotReadZip": "Das ZIP-Archiv konnte nicht gelesen werden: {0}",
@@ -1570,7 +1570,6 @@
   "Diagnostics_PluginRequirementGoneFmt": "{0} meldet diese Voraussetzung nicht mehr.",
   "Diagnostics_FixPluginRequirement": "Die vom Plugin benötigte Software installieren und die Prüfung danach erneut ausführen.",
   "Plugins_RequirementsRecheck": "Erneut prüfen",
-
   "MainWindow_NewStarterProfile": "Neues Profil aus Vorlage…",
   "Settings_AddStarterProfile": "Profil aus Template hinzufügen…",
   "Settings_AddStarterProfileHint": "Ein Profil aus einem fertigen Template hinzufügen, das zeigt, was Home Deck kann",
@@ -1846,5 +1845,12 @@
   "RemoteDecks_Cancel": "Abbrechen",
   "RemoteDecks_Paired": "„{0}“ ist gekoppelt.",
   "RemoteDecks_NoNetwork": "Dieser Computer ist mit keinem Netzwerk verbunden.",
-  "RemoteDecks_FirewallHint": "Falls sich ein Gerät nicht verbinden kann, Home Deck in der Firewall dieses Computers zulassen."
+  "RemoteDecks_FirewallHint": "Falls sich ein Gerät nicht verbinden kann, Home Deck in der Firewall dieses Computers zulassen.",
+  "TouchButton_IconScrim": "Dunkler Kachelhintergrund",
+  "TouchButton_IconScrimHint": "Zeichnet eine dunkle, halbtransparente Karte hinter Symbole und Beschriftungen, damit sie auf einem Hintergrundbild oder Video lesbar bleiben.",
+  "TouchButton_ImageFit": "Einpassung",
+  "TouchButton_ImageIsBackground": "Kachelhintergrund (nicht für die Beschriftung verkleinern)",
+  "TouchButton_ScalePercent": "Skalierung %",
+  "TouchButton_Padding": "Abstand",
+  "Settings_UsePageAsProfileWallpaper": "Aktuelle Seite als Standardhintergrund des Profils verwenden"
 }

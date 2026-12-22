@@ -973,6 +973,9 @@
                                 <CheckBox Margin="0,8,0,0"
                                           Content="{loc:Tr Settings_InheritWallpaper}"
                                           IsChecked="{Binding Config.InheritWallpaperFromPreviousPage, Mode=TwoWay}" />
+                                <Button Margin="0,8,0,0" HorizontalAlignment="Left"
+                                        Content="{loc:Tr Settings_UsePageAsProfileWallpaper}"
+                                        Command="{Binding UsePageAsProfileWallpaperCommand}" />
                                 <!-- One calm row per page: drag handle, wallpaper thumbnail (click to
                                      edit), name with its wallpaper origin, and a single "more" menu.
                                      The overlay canvas draws the drop line while a row is dragged. -->

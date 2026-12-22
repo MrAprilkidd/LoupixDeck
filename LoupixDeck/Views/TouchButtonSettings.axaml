@@ -976,6 +976,10 @@
                                                 Background="#A03030" Foreground="White"
                                                 ToolTip.Tip="{loc:Tr TouchButton_ClearsLayersColorsAndThe}" />
                                     </Grid>
+                                    <CheckBox Margin="0,8,0,0"
+                                              Content="{loc:Tr TouchButton_IconScrim}"
+                                              IsChecked="{Binding IconScrim, Mode=TwoWay}"
+                                              ToolTip.Tip="{loc:Tr TouchButton_IconScrimHint}" />
                                     <Button Classes="toolbar" Margin="0,8,0,0"
                                             HorizontalAlignment="Stretch"
                                             IsVisible="{Binding ShowUseAutomaticLayout}"
@@ -1021,6 +1025,20 @@
                                                        Foreground="{DynamicResource AppTextSecondary}"
                                                        TextTrimming="CharacterEllipsis"
                                                        Margin="0,2,0,8" />
+
+                                            <TextBlock Classes="label" Text="{loc:Tr TouchButton_ImageFit}" />
+                                            <ComboBox Margin="0,2,0,8" HorizontalAlignment="Stretch"
+                                                      ItemsSource="{Binding FitOptions}"
+                                                      SelectedItem="{Binding Fit, Mode=TwoWay}" />
+                                            <CheckBox Content="{loc:Tr TouchButton_ImageIsBackground}"
+                                                      IsChecked="{Binding IsBackground, Mode=TwoWay}"
+                                                      Margin="0,0,0,8" />
+                                            <TextBlock Classes="label" Text="{loc:Tr TouchButton_ScalePercent}" />
+                                            <Slider Minimum="5" Maximum="200" TickFrequency="1"
+                                                    Value="{Binding ScalePercent, Mode=TwoWay}" Margin="0,2,0,8" />
+                                            <TextBlock Classes="label" Text="{loc:Tr TouchButton_Padding}" />
+                                            <NumericUpDown Minimum="0" Maximum="40" Increment="1" FormatString="0"
+                                                           Value="{Binding Padding, Mode=TwoWay}" Margin="0,2,0,8" />
 
                                             <TextBlock Classes="label" Text="{loc:Tr TouchButton_Position}" />
                                             <Grid ColumnDefinitions="16,*,12,16,*" Margin="0,2,0,8">
@@ -1246,6 +1264,17 @@
                                                         HorizontalAlignment="Stretch"
                                                         Click="ChangeSymbol_Click" />
                                             </Grid>
+
+                                            <TextBlock Classes="label" Text="{loc:Tr TouchButton_ImageFit}" />
+                                            <ComboBox Margin="0,2,0,8" HorizontalAlignment="Stretch"
+                                                      ItemsSource="{Binding FitOptions}"
+                                                      SelectedItem="{Binding Fit, Mode=TwoWay}" />
+                                            <TextBlock Classes="label" Text="{loc:Tr TouchButton_ScalePercent}" />
+                                            <Slider Minimum="5" Maximum="200" TickFrequency="1"
+                                                    Value="{Binding ScalePercent, Mode=TwoWay}" Margin="0,2,0,8" />
+                                            <TextBlock Classes="label" Text="{loc:Tr TouchButton_Padding}" />
+                                            <NumericUpDown Minimum="0" Maximum="40" Increment="1" FormatString="0"
+                                                           Value="{Binding Padding, Mode=TwoWay}" Margin="0,2,0,8" />
 
                                             <CheckBox Content="{loc:Tr TouchButton_KeepOriginalColors}"
                                                       ToolTip.Tip="{loc:Tr TouchButton_KeepOriginalColorsTip}"

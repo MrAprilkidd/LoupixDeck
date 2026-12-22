@@ -93,10 +93,34 @@ public abstract partial class LayerBase
             {
                 OnPropertyChanged(nameof(EffectiveScaleX));
                 OnPropertyChanged(nameof(EffectiveScaleY));
+                OnPropertyChanged(nameof(ScalePercent));
                 OnDisplaySizeChanged();
             }
         }
     } = 1.0;
+
+    /// <summary>Scale as a percent of the fitted size, for the editor slider.</summary>
+    [JsonIgnore]
+    public double ScalePercent
+    {
+        get => Math.Round(EffectiveScaleX * 100.0);
+        set => Scale = Math.Clamp(value, 5, 400) / 100.0;
+    }
+
+    /// <summary>
+    /// Extra inset in device pixels applied when drawing this layer. 0 keeps the
+    /// previous layout. Omitted when 0 so older configs load unchanged.
+    /// </summary>
+    [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
+    public int Padding
+    {
+        get;
+        set
+        {
+            if (SetProperty(ref field, Math.Max(0, value)))
+                OnDisplaySizeChanged();
+        }
+    }
 
     /// <summary>
     /// Optional Y-axis multiplier. <c>0</c> means "follow <see cref="Scale"/>" so

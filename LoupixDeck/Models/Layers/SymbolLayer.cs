@@ -227,5 +227,24 @@ public partial class SymbolLayer : LayerBase
         ScaleY = size * Math.Min(1.0, 1.0 / ratio);
     }
 
+    /// <summary>
+    /// Fit keeps the glyph's aspect ratio (the default). Stretch fills the box.
+    /// Omitted when Fit so older configs load unchanged.
+    /// </summary>
+    [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
+    public TileIconLayout.ImageFit Fit
+    {
+        get;
+        set
+        {
+            if (SetProperty(ref field, value))
+                OnPropertyChanged(nameof(DisplayWidth));
+        }
+    } = TileIconLayout.ImageFit.Fit;
+
+    [JsonIgnore]
+    public TileIconLayout.ImageFit[] FitOptions { get; } =
+        [TileIconLayout.ImageFit.Fit, TileIconLayout.ImageFit.Fill, TileIconLayout.ImageFit.Stretch];
+
     public override string LayerKind => Kind;
 }
