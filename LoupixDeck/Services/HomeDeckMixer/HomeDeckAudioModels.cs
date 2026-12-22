@@ -20,6 +20,9 @@ public sealed class HomeDeckAudioTarget
     public HomeDeckAudioKind Kind { get; init; }
     public HomeDeckAudioFlow Flow { get; init; }
     public string Id { get; init; }
+
+    /// <summary>Every session instance grouped onto this app tile. Empty for endpoints.</summary>
+    public string[] SessionIds { get; init; } = [];
     public string Name { get; init; }
     public string Channel { get; init; }
     public string ProcessName { get; init; }
@@ -34,6 +37,13 @@ public sealed class HomeDeckAudioTarget
     public bool SystemChannel { get; init; }
 
     public string LinkKind => Kind == HomeDeckAudioKind.Session ? "session" : "endpoint";
+
+    public bool MatchesId(string id)
+    {
+        if (string.Equals(Id, id, StringComparison.OrdinalIgnoreCase)) return true;
+        return SessionIds != null &&
+               SessionIds.Any(sessionId => string.Equals(sessionId, id, StringComparison.OrdinalIgnoreCase));
+    }
 
     public string ShortLabel
     {
@@ -89,6 +99,22 @@ public static class HomeDeckAudioNames
             text = text[2..].Trim();
 
         return text;
+    }
+}
+
+/// <summary>Matches every audio session that belongs to the same app.</summary>
+public static class HomeDeckSessionMatch
+{
+    public static bool SameApp(string processA, string displayA, string processB, string displayB)
+    {
+        if (!string.IsNullOrWhiteSpace(processA) &&
+            string.Equals(processA, processB, StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        string left = HomeDeckAudioNames.Clean(displayA);
+        string right = HomeDeckAudioNames.Clean(displayB);
+        return !string.IsNullOrWhiteSpace(left) &&
+               string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
     }
 }
 

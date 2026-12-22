@@ -32,6 +32,9 @@ public sealed class RotaryOverride
     public Func<Task> OnRight { get; init; }
     public Func<Task> OnPress { get; init; }
 
+    /// <summary>Called when the dial is released. Null when the folder only cares about the press.</summary>
+    public Func<Task> OnRelease { get; init; }
+
     /// <summary>Label drawn in this dial's side-strip segment while the folder is open; null for none.</summary>
     public string Label { get; init; }
 

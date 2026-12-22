@@ -158,6 +158,22 @@ public class VolumeDialAndLiveDesktopTests
         Assert.Equal(40, config.EffectiveBottomButtonsBrightness);
         Assert.Equal(60, LoupixDeck.Services.HomeDeckSettings.HomeDeckSettingsCatalog.StepBy(55, 1));
         Assert.Equal("HomeDeck.GoHome", LoupixDeck.Commands.HomeDeckGoHomeCommand.CommandName);
+        Assert.True(LoupixDeck.Services.HomeDeckMixer.HomeDeckSessionMatch.SameApp("opera", "Opera", "opera", "Tab"));
+        Assert.True(LoupixDeck.Services.HomeDeckMixer.HomeDeckSessionMatch.SameApp(null, "Opera", "helper", "Opera"));
+        Assert.False(LoupixDeck.Services.HomeDeckMixer.HomeDeckSessionMatch.SameApp("opera", "Opera", "chrome", "Chrome"));
+        var grouped = new LoupixDeck.Services.HomeDeckMixer.HomeDeckAudioTarget
+        {
+            Kind = LoupixDeck.Services.HomeDeckMixer.HomeDeckAudioKind.Session,
+            Id = "session-a",
+            SessionIds = ["session-a", "session-b"]
+        };
+        Assert.True(grouped.MatchesId("session-b"));
+        Assert.False(grouped.MatchesId("session-c"));
+        var banks = new HomeDeckMixerSettings();
+        banks.EnsureShape();
+        banks.Banks[0][0] = new MixerDialLink { Kind = "session", Id = "abc", Label = "Opera", ProcessName = "opera" };
+        banks.Banks[0][0] = null;
+        Assert.Null(banks.GetLink(0, 0));
         Assert.Equal(50, LoupixDeck.Services.HomeDeckSettings.ScreenButtonWake.Step(0, 100, 225));
     }
 

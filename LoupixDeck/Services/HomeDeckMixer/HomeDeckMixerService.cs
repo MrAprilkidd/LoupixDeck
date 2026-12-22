@@ -79,6 +79,24 @@ public sealed class HomeDeckMixerService
         Changed?.Invoke();
     }
 
+    public bool IsLinked(int globalDial)
+    {
+        if (globalDial == PinnedDial) return false;
+        return Settings.GetLink(Settings.ActiveBank, SlotForDial(globalDial)) != null;
+    }
+
+    public void Unbind(int globalDial)
+    {
+        if (globalDial == PinnedDial) return;
+        int slot = SlotForDial(globalDial);
+        if (slot < 0) return;
+        Settings.Banks[Settings.ActiveBank][slot] = null;
+        if (_linkingDial == globalDial) _linkingDial = null;
+        ApplyActiveBank();
+        Persist();
+        Changed?.Invoke();
+    }
+
     public bool TryLink(HomeDeckAudioTarget target)
     {
         if (_linkingDial is not { } dial || target == null) return false;

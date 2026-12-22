@@ -30,7 +30,7 @@ public sealed class HomeDeckAudioService : IHomeDeckAudioService, IDisposable
         {
             var match = _cache.FirstOrDefault(t =>
                 string.Equals(t.LinkKind, kind, StringComparison.OrdinalIgnoreCase) &&
-                string.Equals(t.Id, id, StringComparison.OrdinalIgnoreCase));
+                t.MatchesId(id));
             if (match != null) return match;
 
             if (!string.IsNullOrWhiteSpace(processName))
@@ -361,7 +361,6 @@ internal static class WindowsCoreAudio
 
     private static void AddPrograms(List<HomeDeckAudioTarget> list, int flow, HomeDeckAudioFlow page)
     {
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var enumerator = CreateEnumerator();
         enumerator.EnumAudioEndpoints(flow, DeviceStateActive, out IMMDeviceCollection devices);
         devices.GetCount(out uint count);
@@ -378,8 +377,7 @@ internal static class WindowsCoreAudio
                 if (session.SystemSounds || string.IsNullOrWhiteSpace(session.ProcessName))
                     continue;
 
-                string key = page + ":" + session.ProcessName;
-                if (!seen.Add(key))
+                if (MergeSession(list, page, session))
                     continue;
 
                 list.Add(session);
@@ -444,26 +442,93 @@ internal static class WindowsCoreAudio
 
     public static bool SetSessionVolume(string sessionId, float volume)
     {
-        return MutateSession(sessionId, simple => simple.SetMasterVolume(volume, Guid.Empty));
+        return MutateMatchingSessions(sessionId, simple => simple.SetMasterVolume(volume, Guid.Empty));
     }
 
     public static bool SetSessionMute(string sessionId, bool muted)
     {
-        return MutateSession(sessionId, simple => simple.SetMute(muted, Guid.Empty));
+        return MutateMatchingSessions(sessionId, simple => simple.SetMute(muted, Guid.Empty));
     }
 
-    private static bool MutateSession(string sessionId, Action<ISimpleAudioVolume> action)
+    private static bool MutateMatchingSessions(string sessionId, Action<ISimpleAudioVolume> action)
     {
-        foreach (var (_, session, simple) in AllSessions())
+        string processName = null;
+        string displayName = null;
+        foreach (var (_, session, _) in AllSessions())
         {
             session.GetSessionInstanceIdentifier(out string id);
             if (!string.Equals(id, sessionId, StringComparison.OrdinalIgnoreCase))
                 continue;
-            action(simple);
-            return true;
+            session.GetProcessId(out uint pid);
+            session.GetDisplayName(out displayName);
+            processName = ProcessNameOf(pid);
+            break;
         }
 
-        return false;
+        bool any = false;
+        foreach (var (_, session, simple) in AllSessions())
+        {
+            session.GetSessionInstanceIdentifier(out string id);
+            session.GetProcessId(out uint pid);
+            session.GetDisplayName(out string display);
+            string process = ProcessNameOf(pid);
+            bool match = string.Equals(id, sessionId, StringComparison.OrdinalIgnoreCase) ||
+                         HomeDeckSessionMatch.SameApp(processName, displayName, process, display);
+            if (!match) continue;
+            action(simple);
+            any = true;
+        }
+
+        return any;
+    }
+
+    private static string ProcessNameOf(uint pid)
+    {
+        if (pid == 0) return null;
+        try
+        {
+            using var process = Process.GetProcessById((int)pid);
+            return process.ProcessName;
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    private static bool MergeSession(List<HomeDeckAudioTarget> list, HomeDeckAudioFlow page, HomeDeckAudioTarget session)
+    {
+        int index = list.FindIndex(t =>
+            t.Kind == HomeDeckAudioKind.Session &&
+            t.Flow == page &&
+            HomeDeckSessionMatch.SameApp(t.ProcessName, t.Name, session.ProcessName, session.Name));
+        if (index < 0) return false;
+
+        HomeDeckAudioTarget current = list[index];
+        var ids = new List<string>();
+        if (current.SessionIds is { Length: > 0 }) ids.AddRange(current.SessionIds);
+        else if (!string.IsNullOrWhiteSpace(current.Id)) ids.Add(current.Id);
+        if (!string.IsNullOrWhiteSpace(session.Id) &&
+            !ids.Exists(id => string.Equals(id, session.Id, StringComparison.OrdinalIgnoreCase)))
+            ids.Add(session.Id);
+
+        list[index] = new HomeDeckAudioTarget
+        {
+            Kind = current.Kind,
+            Flow = current.Flow,
+            Id = current.Id,
+            SessionIds = ids.ToArray(),
+            Name = current.Name,
+            Channel = current.Channel,
+            ProcessName = current.ProcessName,
+            ProcessId = current.ProcessId,
+            IconPath = current.IconPath,
+            Volume = Math.Max(current.Volume, session.Volume),
+            Muted = current.Muted && session.Muted,
+            Running = current.Running || session.Running,
+            SystemSounds = current.SystemSounds
+        };
+        return true;
     }
 
     private static IEnumerable<(IMMDevice Device, IAudioSessionControl2 Session, ISimpleAudioVolume Volume)> AllSessions()
@@ -564,6 +629,7 @@ internal static class WindowsCoreAudio
                 Kind = HomeDeckAudioKind.Session,
                 Flow = systemSounds ? HomeDeckAudioFlow.System : flow,
                 Id = id,
+                SessionIds = string.IsNullOrWhiteSpace(id) ? [] : [id],
                 Name = name,
                 Channel = ShortChannel(channel),
                 ProcessName = processName,

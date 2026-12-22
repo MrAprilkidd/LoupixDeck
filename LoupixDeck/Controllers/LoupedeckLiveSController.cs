@@ -2264,6 +2264,18 @@ public partial class LoupedeckLiveSController(
 
         using var _routerScope = router.Enter(serviceProvider);
 
+        // A mixer dial hold has to see the release even when a screensaver or a
+        // full-display takeover would otherwise consume the event.
+        if (folderNav.IsActive && e.EventType == Constants.ButtonEventType.BUTTON_UP &&
+            TryGetRotaryIndex(e.ButtonId, out var releasedRotary) &&
+            folderNav.CurrentProvider?.RotaryOverrides is { } releaseOverrides &&
+            releaseOverrides.TryGetValue(releasedRotary, out var releaseOverride) &&
+            releaseOverride.OnRelease != null)
+        {
+            releaseOverride.OnRelease().GetAwaiter().GetResult();
+            return;
+        }
+
         // Any hardware input resets the screensaver idle timer; when it stops a running
         // screensaver, that input was a "wake" gesture — consume it (no normal action).
         if (screensaver.NotifyActivity()) return;
@@ -2320,13 +2332,17 @@ public partial class LoupedeckLiveSController(
         if (folderNav.IsActive)
         {
             // Side buttons are disabled in folder mode. Knob presses can still be
-            // overridden by the active folder provider.
+            // overridden by the active folder provider. Release is forwarded too so a
+            // mixer dial can tell a quick press from a hold-to-unbind.
             if (TryGetRotaryIndex(e.ButtonId, out var rotaryIndex) &&
                 folderNav.CurrentProvider?.RotaryOverrides is { } overrides &&
-                overrides.TryGetValue(rotaryIndex, out var ov) &&
-                ov.OnPress != null)
+                overrides.TryGetValue(rotaryIndex, out var ov))
             {
-                ov.OnPress().GetAwaiter().GetResult();
+                Func<Task> action = e.EventType == Constants.ButtonEventType.BUTTON_UP
+                    ? ov.OnRelease
+                    : ov.OnPress;
+                if (action != null)
+                    action().GetAwaiter().GetResult();
             }
             return;
         }

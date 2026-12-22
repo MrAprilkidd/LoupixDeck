@@ -18,6 +18,12 @@ public sealed class MixerFolderProvider : IFolderProvider
     private readonly IFolderNavigationService _folderNav;
     private int _page;
     private MixerTab _tab = MixerTab.Apps;
+    private readonly object _holdGate = new();
+    private int? _heldDial;
+    private long _holdStarted;
+    private Timer _holdTimer;
+    private string _unbindFlash;
+    private int? _unbindFlashDial;
 
     public MixerFolderProvider(IHomeDeckAudioService audio, HomeDeckMixerService mixer,
         IFolderNavigationService folderNav)
@@ -54,6 +60,7 @@ public sealed class MixerFolderProvider : IFolderProvider
         _audio.Changed -= OnAudioChanged;
         _mixer.Changed -= OnAudioChanged;
         _mixer.CancelLink();
+        lock (_holdGate) CancelHold();
         _audio.StopWatching();
         _mixer.ApplyActiveBank();
     }
@@ -190,11 +197,12 @@ public sealed class MixerFolderProvider : IFolderProvider
                 }
                 : new RotaryOverride
                 {
-                    Label = _mixer.DialLabel(captured),
+                    Label = DialStatus(captured),
                     GetValue = () => ReadValue(captured),
                     OnLeft = () => Turn(captured, -1),
                     OnRight = () => Turn(captured, 1),
-                    OnPress = () => Press(captured)
+                    OnPress = () => Press(captured),
+                    OnRelease = () => Release(captured)
                 };
         }
 
@@ -205,6 +213,9 @@ public sealed class MixerFolderProvider : IFolderProvider
     {
         string target = _mixer.DialTarget(dial);
         if (target == null) return null;
+        if (_heldDial == dial || _unbindFlashDial == dial)
+            return new AdjustmentValue(double.NaN, DialStatus(dial));
+
         if (!_audio.TryGetVolume(target, out float volume, out bool muted, out string label, out bool running))
             return new AdjustmentValue(double.NaN, _mixer.DialLabel(dial));
 
@@ -222,9 +233,113 @@ public sealed class MixerFolderProvider : IFolderProvider
 
     private Task Press(int dial)
     {
+        if (_mixer.IsLinked(dial) && _mixer.LinkingDial != dial)
+        {
+            StartHold(dial);
+            return Task.CompletedTask;
+        }
+
         _mixer.BeginOrCancelLink(dial);
         EntriesChanged?.Invoke();
         return Task.CompletedTask;
+    }
+
+    private Task Release(int dial)
+    {
+        bool completed;
+        lock (_holdGate)
+        {
+            if (_heldDial != dial) return Task.CompletedTask;
+            completed = HoldSecondsLeft() <= 0;
+            CancelHold();
+        }
+
+        if (completed)
+        {
+            FinishUnbind(dial);
+            return Task.CompletedTask;
+        }
+
+        _mixer.BeginOrCancelLink(dial);
+        EntriesChanged?.Invoke();
+        return Task.CompletedTask;
+    }
+
+    private void StartHold(int dial)
+    {
+        lock (_holdGate)
+        {
+            CancelHold();
+            _heldDial = dial;
+            _holdStarted = Environment.TickCount64;
+            _holdTimer = new Timer(_ => OnHoldTick(), null, 200, 200);
+        }
+
+        EntriesChanged?.Invoke();
+    }
+
+    private void OnHoldTick()
+    {
+        int? dial;
+        lock (_holdGate)
+        {
+            dial = _heldDial;
+            if (dial == null) return;
+            if (HoldSecondsLeft() > 0)
+            {
+                EntriesChanged?.Invoke();
+                return;
+            }
+
+            CancelHold();
+        }
+
+        FinishUnbind(dial.Value);
+    }
+
+    private void FinishUnbind(int dial)
+    {
+        _mixer.Unbind(dial);
+        _unbindFlashDial = dial;
+        _unbindFlash = "Unbound";
+        EntriesChanged?.Invoke();
+        _ = ClearUnbindFlashAsync(dial);
+    }
+
+    private async Task ClearUnbindFlashAsync(int dial)
+    {
+        await Task.Delay(900);
+        if (_unbindFlashDial != dial) return;
+        _unbindFlashDial = null;
+        _unbindFlash = null;
+        EntriesChanged?.Invoke();
+    }
+
+    private int HoldSecondsLeft()
+    {
+        if (_heldDial == null) return 0;
+        int elapsed = (int)((Environment.TickCount64 - _holdStarted) / 1000);
+        return Math.Max(0, 3 - elapsed);
+    }
+
+    private void CancelHold()
+    {
+        _heldDial = null;
+        _holdTimer?.Dispose();
+        _holdTimer = null;
+    }
+
+    private string DialStatus(int dial)
+    {
+        if (_unbindFlashDial == dial && !string.IsNullOrEmpty(_unbindFlash))
+            return _unbindFlash;
+        if (_heldDial == dial)
+        {
+            int left = HoldSecondsLeft();
+            return left > 0 ? $"Unbinding {left}" : "Unbinding 1";
+        }
+
+        return _mixer.DialLabel(dial);
     }
 
     private Task StepPage(int direction)
