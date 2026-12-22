@@ -271,6 +271,7 @@ internal static class WindowsCoreAudio
     {
         var list = new List<HomeDeckAudioTarget>();
         AddSystemControls(list);
+        AddSystemChannels(list);
         AddPrograms(list, ERender, HomeDeckAudioFlow.Output);
         AddPrograms(list, ECapture, HomeDeckAudioFlow.Input);
         return list;
@@ -314,10 +315,54 @@ internal static class WindowsCoreAudio
             list.Add(sounds);
     }
 
+    private static void AddSystemChannels(List<HomeDeckAudioTarget> list)
+    {
+        string defaultOutput = DefaultEndpointId();
+        AddEndpointChannels(list, ERender, HomeDeckAudioFlow.Output, defaultOutput, "System");
+        AddEndpointChannels(list, ECapture, HomeDeckAudioFlow.Input, DefaultCaptureId(), "Mic");
+    }
+
+    private static void AddEndpointChannels(List<HomeDeckAudioTarget> list, int flow, HomeDeckAudioFlow page,
+        string defaultId, string defaultLabel)
+    {
+        var enumerator = CreateEnumerator();
+        enumerator.EnumAudioEndpoints(flow, DeviceStateActive, out IMMDeviceCollection devices);
+        devices.GetCount(out uint count);
+        for (uint i = 0; i < count; i++)
+        {
+            devices.Item(i, out IMMDevice device);
+            device.GetId(out string id);
+            string raw = ReadName(device);
+            if (HomeDeckAudioFilter.IsNoiseEndpoint(raw))
+                continue;
+
+            bool isDefault = !string.IsNullOrEmpty(defaultId) &&
+                             string.Equals(id, defaultId, StringComparison.OrdinalIgnoreCase);
+            string name = isDefault && page == HomeDeckAudioFlow.Output
+                ? defaultLabel
+                : HomeDeckAudioNames.Clean(raw);
+            if (string.IsNullOrWhiteSpace(name))
+                name = isDefault ? defaultLabel : "Audio";
+
+            list.Add(new HomeDeckAudioTarget
+            {
+                Kind = HomeDeckAudioKind.Endpoint,
+                Flow = page,
+                Id = id,
+                Name = name,
+                Channel = page == HomeDeckAudioFlow.Input ? "Input" : "Output",
+                Volume = GetEndpointVolume(id),
+                Muted = GetEndpointMute(id),
+                Running = true,
+                SystemChannel = true
+            });
+        }
+    }
+
     private static void AddPrograms(List<HomeDeckAudioTarget> list, int flow, HomeDeckAudioFlow page)
     {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var enumerator = (IMMDeviceEnumerator)new MMDeviceEnumerator();
+        var enumerator = CreateEnumerator();
         enumerator.EnumAudioEndpoints(flow, DeviceStateActive, out IMMDeviceCollection devices);
         devices.GetCount(out uint count);
 
@@ -344,7 +389,7 @@ internal static class WindowsCoreAudio
 
     public static string DefaultEndpointId()
     {
-        var enumerator = (IMMDeviceEnumerator)new MMDeviceEnumerator();
+        var enumerator = CreateEnumerator();
         enumerator.GetDefaultAudioEndpoint(ERender, 1, out IMMDevice device);
         device.GetId(out string id);
         return id;
@@ -354,7 +399,7 @@ internal static class WindowsCoreAudio
     {
         try
         {
-            var enumerator = (IMMDeviceEnumerator)new MMDeviceEnumerator();
+            var enumerator = CreateEnumerator();
             enumerator.GetDefaultAudioEndpoint(ECapture, 1, out IMMDevice device);
             device.GetId(out string id);
             return id;
@@ -423,7 +468,7 @@ internal static class WindowsCoreAudio
 
     private static IEnumerable<(IMMDevice Device, IAudioSessionControl2 Session, ISimpleAudioVolume Volume)> AllSessions()
     {
-        var enumerator = (IMMDeviceEnumerator)new MMDeviceEnumerator();
+        var enumerator = CreateEnumerator();
         foreach (int flow in new[] { ERender, ECapture })
         {
         enumerator.EnumAudioEndpoints(flow, DeviceStateActive, out IMMDeviceCollection devices);
@@ -452,7 +497,7 @@ internal static class WindowsCoreAudio
 
     private static IEnumerable<HomeDeckAudioTarget> EnumerateSystemSounds()
     {
-        var enumerator = (IMMDeviceEnumerator)new MMDeviceEnumerator();
+        var enumerator = CreateEnumerator();
         enumerator.EnumAudioEndpoints(ERender, DeviceStateActive, out IMMDeviceCollection devices);
         devices.GetCount(out uint count);
         for (uint i = 0; i < count; i++)
@@ -484,6 +529,7 @@ internal static class WindowsCoreAudio
             session.GetProcessId(out uint pid);
             session.GetSessionInstanceIdentifier(out string id);
             session.GetDisplayName(out string display);
+            session.GetIconPath(out string iconPath);
             volume.GetMasterVolume(out float level);
             volume.GetMute(out bool muted);
 
@@ -521,6 +567,8 @@ internal static class WindowsCoreAudio
                 Name = name,
                 Channel = ShortChannel(channel),
                 ProcessName = processName,
+                ProcessId = (int)pid,
+                IconPath = iconPath,
                 Volume = level,
                 Muted = muted,
                 Running = true,
@@ -532,7 +580,7 @@ internal static class WindowsCoreAudio
     private static bool TryFindDevice(string id, out IMMDevice device)
     {
         device = null;
-        var enumerator = (IMMDeviceEnumerator)new MMDeviceEnumerator();
+        var enumerator = CreateEnumerator();
         if (string.IsNullOrWhiteSpace(id))
         {
             enumerator.GetDefaultAudioEndpoint(ERender, 1, out device);
@@ -571,10 +619,8 @@ internal static class WindowsCoreAudio
         return paren > 0 ? name[..paren] : name;
     }
 
-    [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
-    private class MMDeviceEnumerator
-    {
-    }
+    private static IMMDeviceEnumerator CreateEnumerator() =>
+        (IMMDeviceEnumerator)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("BCDE0395-E52F-467C-8E3D-C4579291692E"))!)!;
 
     [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IMMDeviceEnumerator
@@ -584,7 +630,7 @@ internal static class WindowsCoreAudio
         void GetDevice([MarshalAs(UnmanagedType.LPWStr)] string id, out IMMDevice device);
     }
 
-    [ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-C0A2132A11F7"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    [ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IMMDeviceCollection
     {
         void GetCount(out uint count);

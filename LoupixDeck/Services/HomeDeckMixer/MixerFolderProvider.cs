@@ -7,14 +7,16 @@ using RotaryOverride = LoupixDeck.Services.FolderNavigation.RotaryOverride;
 
 namespace LoupixDeck.Services.HomeDeckMixer;
 
-/// <summary>Native mixer folder: system volume, output programs, and input programs.</summary>
+/// <summary>
+/// Native mixer folder. Apps fill the top rows, system outputs and inputs sit on the
+/// bottom row, and the top-left dial pages while the mixer is open.
+/// </summary>
 public sealed class MixerFolderProvider : IFolderProvider
 {
     private readonly IHomeDeckAudioService _audio;
     private readonly HomeDeckMixerService _mixer;
     private readonly IFolderNavigationService _folderNav;
     private int _page;
-    private HomeDeckAudioFlow _view = HomeDeckAudioFlow.System;
 
     public MixerFolderProvider(IHomeDeckAudioService audio, HomeDeckMixerService mixer,
         IFolderNavigationService folderNav)
@@ -26,6 +28,8 @@ public sealed class MixerFolderProvider : IFolderProvider
 
     public string Title => "Mixer";
 
+    public bool UsesHomeExit => true;
+
     public event Action EntriesChanged;
 
     public IReadOnlyDictionary<int, RotaryOverride> RotaryOverrides => BuildOverrides();
@@ -34,6 +38,7 @@ public sealed class MixerFolderProvider : IFolderProvider
 
     public void OnEnter()
     {
+        _page = 0;
         _audio.StartWatching();
         _audio.Changed += OnAudioChanged;
         _mixer.Changed += OnAudioChanged;
@@ -52,147 +57,79 @@ public sealed class MixerFolderProvider : IFolderProvider
     public IReadOnlyList<FolderEntry> BuildEntries()
     {
         FolderGrid grid = _folderNav.Grid;
-        var targets = _audio.ListTargets().Where(t => t.Flow == _view).ToList();
-        var slots = ContentSlots(grid);
-        // Three page switches, plus Prev when the list needs more than one page.
-        int reserved = 3;
-        int provisionalSize = Math.Max(1, slots.Count - reserved);
-        int pageCount = Math.Max(1, (int)Math.Ceiling(Math.Max(targets.Count, 1) / (double)provisionalSize));
-        bool multiPage = targets.Count > provisionalSize;
-        if (multiPage)
-        {
-            reserved = 4;
-            provisionalSize = Math.Max(1, slots.Count - reserved);
-            pageCount = Math.Max(1, (int)Math.Ceiling(targets.Count / (double)provisionalSize));
-        }
-
-        int pageSize = provisionalSize;
+        int[] appSlots = MixerLayout.AppSlots(grid);
+        int[] systemSlots = MixerLayout.SystemSlots(grid);
+        List<HomeDeckAudioTarget> apps = AppTargets();
+        List<HomeDeckAudioTarget> system = SystemTargets();
+        int pageCount = MixerLayout.PageCount(apps.Count, system.Count, appSlots.Length, systemSlots.Length);
         _page = Math.Clamp(_page, 0, pageCount - 1);
 
         var entries = new List<FolderEntry>();
-        AddPageSwitch(entries, slots, 0, HomeDeckAudioFlow.System, "System");
-        AddPageSwitch(entries, slots, 1, HomeDeckAudioFlow.Output, "Outputs");
-        AddPageSwitch(entries, slots, 2, HomeDeckAudioFlow.Input, "Inputs");
-
-        if (targets.Count == 0 && slots.Count > 3)
-        {
-            entries.Add(new FolderEntry
-            {
-                SlotIndex = slots[3],
-                Text = EmptyPageText(),
-                TextSize = 12,
-                Bold = true,
-                BackColor = TileColor(new HomeDeckAudioTarget { Flow = _view }),
-                TextColor = Colors.White
-            });
-        }
-
-        int start = _page * pageSize;
-        int tileLimit = multiPage ? Math.Max(0, slots.Count - 4) : pageSize;
-        for (int i = 0; i < tileLimit && start + i < targets.Count; i++)
-        {
-            HomeDeckAudioTarget target = targets[start + i];
-            int percent = (int)Math.Round(target.Volume * 100);
-            string mute = target.Muted ? " MUTE" : "";
-            string idle = target.Running ? "" : " idle";
-            string action = target.Muted ? "tap unmute" : "tap mute";
-            string line = $"{HomeDeckAudioNames.Clean(target.Name)}\n{percent}%{mute}\n{action}{idle}";
-            entries.Add(new FolderEntry
-            {
-                SlotIndex = slots[i + 3],
-                Text = line,
-                TextSize = 11,
-                Bold = true,
-                BackColor = TileColor(target),
-                TextColor = target.Running ? Colors.White : Color.FromRgb(140, 140, 140),
-                OnPress = () => OnTilePressed(target)
-            });
-        }
-
-        if (pageCount > 1)
-        {
-            if (slots.Count > 3)
-            {
-                entries.Add(new FolderEntry
-                {
-                    SlotIndex = slots[^1],
-                    Text = _page > 0 ? "Prev" : "Prev",
-                    Bold = true,
-                    BackColor = Color.FromRgb(40, 40, 48),
-                    TextColor = _page > 0 ? Colors.White : Color.FromRgb(120, 120, 120),
-                    OnPress = () =>
-                    {
-                        if (_page > 0) _page--;
-                        EntriesChanged?.Invoke();
-                        return Task.CompletedTask;
-                    }
-                });
-            }
-
-            entries.Add(new FolderEntry
-            {
-                SlotIndex = grid.NextSlotIndex,
-                Text = "Next",
-                Bold = true,
-                BackColor = Color.FromRgb(40, 40, 48),
-                TextColor = _page < pageCount - 1 ? Colors.White : Color.FromRgb(120, 120, 120),
-                OnPress = () =>
-                {
-                    if (_page < pageCount - 1) _page++;
-                    EntriesChanged?.Invoke();
-                    return Task.CompletedTask;
-                }
-            });
-        }
-
+        AddTargets(entries, appSlots, apps, _page);
+        AddTargets(entries, systemSlots, system, _page);
         return entries;
     }
 
-    private string EmptyPageText() => _view switch
+    private void AddTargets(List<FolderEntry> entries, int[] slots, List<HomeDeckAudioTarget> targets, int page)
     {
-        HomeDeckAudioFlow.Output => "No output\nprograms",
-        HomeDeckAudioFlow.Input => "No input\nprograms",
-        _ => "No system\ncontrols"
-    };
-
-    private void AddPageSwitch(List<FolderEntry> entries, List<int> slots, int index,
-        HomeDeckAudioFlow view, string label)
-    {
-        if (index >= slots.Count) return;
-        bool selected = _view == view;
-        entries.Add(new FolderEntry
+        int start = page * slots.Length;
+        for (int i = 0; i < slots.Length && start + i < targets.Count; i++)
         {
-            SlotIndex = slots[index],
-            Text = label,
-            Bold = true,
-            BackColor = selected ? PageColor(view) : Color.FromRgb(28, 28, 32),
-            TextColor = Colors.White,
-            OnPress = () =>
+            HomeDeckAudioTarget target = targets[start + i];
+            byte[] icon = HomeDeckAppIcons.PngFor(target);
+            entries.Add(new FolderEntry
             {
-                _view = view;
-                _page = 0;
-                EntriesChanged?.Invoke();
-                return Task.CompletedTask;
-            }
-        });
+                SlotIndex = slots[i],
+                BackColor = TileColor(target),
+                TextColor = Colors.White,
+                Render = canvas => DrawTile(canvas, target, icon),
+                OnPress = () => OnTilePressed(target)
+            });
+        }
     }
 
-    private static Color PageColor(HomeDeckAudioFlow flow) => flow switch
+    private static void DrawTile(IRenderCanvas canvas, HomeDeckAudioTarget target, byte[] icon)
     {
-        HomeDeckAudioFlow.Input => Color.FromRgb(196, 112, 32),
-        HomeDeckAudioFlow.Output => Color.FromRgb(24, 112, 168),
-        _ => Color.FromRgb(36, 120, 72)
-    };
+        int w = canvas.Width;
+        int h = canvas.Height;
+        int iconSize = Math.Max(18, (int)(Math.Min(w, h) * 0.42f));
+        int iconX = (w - iconSize) / 2;
+        if (icon is { Length: > 0 })
+            canvas.DrawImage(icon, iconX, 4, iconSize, iconSize);
+
+        string name = HomeDeckAudioNames.Clean(target.Name) ?? "Audio";
+        string channel = string.IsNullOrWhiteSpace(target.Channel) ? "" : target.Channel;
+        int percent = (int)Math.Round(target.Volume * 100);
+        string level = target.Muted ? "MUTE" : $"{percent}%";
+        PluginColor text = target.Running ? PluginColor.White : new PluginColor(160, 160, 160);
+
+        canvas.DrawText(name, 2, iconSize + 2, w - 4, 16, text, 11, bold: true);
+        if (!string.IsNullOrWhiteSpace(channel))
+            canvas.DrawText(channel, 2, iconSize + 16, w - 4, 14, new PluginColor(210, 210, 220), 10);
+        canvas.DrawText(level, 2, h - 18, w - 4, 16, target.Muted ? new PluginColor(255, 120, 120) : text, 12, bold: true);
+    }
+
+    private List<HomeDeckAudioTarget> AppTargets() =>
+        _audio.ListTargets()
+            .Where(t => t.Kind == HomeDeckAudioKind.Session && !t.SystemSounds && !t.SystemChannel)
+            .ToList();
+
+    private List<HomeDeckAudioTarget> SystemTargets() =>
+        _audio.ListTargets().Where(t => t.SystemChannel).ToList();
 
     private static Color TileColor(HomeDeckAudioTarget target)
     {
         if (target.Muted) return Color.FromRgb(72, 24, 24);
-        return target.Flow switch
+        if (target.SystemChannel)
         {
-            HomeDeckAudioFlow.Input => Color.FromRgb(120, 68, 18),
-            HomeDeckAudioFlow.Output => Color.FromRgb(14, 64, 104),
-            _ => Color.FromRgb(18, 72, 44)
-        };
+            return target.Flow == HomeDeckAudioFlow.Input
+                ? Color.FromRgb(120, 68, 18)
+                : Color.FromRgb(18, 72, 44);
+        }
+
+        return target.Flow == HomeDeckAudioFlow.Input
+            ? Color.FromRgb(120, 68, 18)
+            : Color.FromRgb(14, 64, 104);
     }
 
     private Task OnTilePressed(HomeDeckAudioTarget target)
@@ -217,17 +154,10 @@ public sealed class MixerFolderProvider : IFolderProvider
             map[dial] = captured == HomeDeckMixerService.PinnedDial
                 ? new RotaryOverride
                 {
-                    Label = PageSelectorLabel(),
-                    GetValue = () => new AdjustmentValue(double.NaN, PageSelectorLabel()),
+                    Label = PageLabel(),
+                    GetValue = () => new AdjustmentValue(double.NaN, PageLabel()),
                     OnLeft = () => StepPage(-1),
-                    OnRight = () => StepPage(1),
-                    OnPress = () =>
-                    {
-                        _view = HomeDeckAudioFlow.System;
-                        _page = 0;
-                        EntriesChanged?.Invoke();
-                        return Task.CompletedTask;
-                    }
+                    OnRight = () => StepPage(1)
                 }
                 : new RotaryOverride
                 {
@@ -263,13 +193,6 @@ public sealed class MixerFolderProvider : IFolderProvider
 
     private Task Press(int dial)
     {
-        if (dial == HomeDeckMixerService.PinnedDial)
-        {
-            _audio.ToggleMute("@default");
-            EntriesChanged?.Invoke();
-            return Task.CompletedTask;
-        }
-
         _mixer.BeginOrCancelLink(dial);
         EntriesChanged?.Invoke();
         return Task.CompletedTask;
@@ -277,60 +200,33 @@ public sealed class MixerFolderProvider : IFolderProvider
 
     private Task StepPage(int direction)
     {
-        var pages = MixerPages();
-        if (pages.Count == 0) return Task.CompletedTask;
+        FolderGrid grid = _folderNav.Grid;
+        int pageCount = MixerLayout.PageCount(
+            AppTargets().Count,
+            SystemTargets().Count,
+            MixerLayout.AppSlots(grid).Length,
+            MixerLayout.SystemSlots(grid).Length);
+        int next = Math.Clamp(_page + direction, 0, Math.Max(0, pageCount - 1));
+        if (next != _page)
+        {
+            _page = next;
+            EntriesChanged?.Invoke();
+        }
 
-        int index = pages.FindIndex(p => p.View == _view && p.Page == _page);
-        if (index < 0) index = 0;
-        index = (index + direction) % pages.Count;
-        if (index < 0) index += pages.Count;
-
-        _view = pages[index].View;
-        _page = pages[index].Page;
-        EntriesChanged?.Invoke();
         return Task.CompletedTask;
     }
 
-    private string PageSelectorLabel()
-    {
-        string name = _view switch
-        {
-            HomeDeckAudioFlow.Output => "Outputs",
-            HomeDeckAudioFlow.Input => "Inputs",
-            _ => "System"
-        };
-        return _page > 0 ? $"{name} {_page + 1}" : name;
-    }
-
-    private List<(HomeDeckAudioFlow View, int Page)> MixerPages()
+    private string PageLabel()
     {
         FolderGrid grid = _folderNav.Grid;
-        var slots = ContentSlots(grid);
-        var pages = new List<(HomeDeckAudioFlow View, int Page)>();
-        foreach (HomeDeckAudioFlow view in new[] { HomeDeckAudioFlow.System, HomeDeckAudioFlow.Output, HomeDeckAudioFlow.Input })
-        {
-            int count = _audio.ListTargets().Count(t => t.Flow == view);
-            int reserved = count > Math.Max(1, slots.Count - 3) ? 4 : 3;
-            int pageSize = Math.Max(1, slots.Count - reserved);
-            int pageCount = Math.Max(1, (int)Math.Ceiling(Math.Max(count, 1) / (double)pageSize));
-            for (int page = 0; page < pageCount; page++)
-                pages.Add((view, page));
-        }
-
-        return pages;
+        int pageCount = MixerLayout.PageCount(
+            AppTargets().Count,
+            SystemTargets().Count,
+            MixerLayout.AppSlots(grid).Length,
+            MixerLayout.SystemSlots(grid).Length);
+        int page = Math.Clamp(_page, 0, Math.Max(0, pageCount - 1));
+        return $"Pg {page + 1}/{pageCount}";
     }
 
     private void OnAudioChanged() => EntriesChanged?.Invoke();
-
-    private static List<int> ContentSlots(FolderGrid grid)
-    {
-        var slots = new List<int>();
-        for (int i = 0; i < grid.GridSlots; i++)
-        {
-            if (i == grid.BackSlotIndex || i == grid.NextSlotIndex) continue;
-            slots.Add(i);
-        }
-
-        return slots;
-    }
 }

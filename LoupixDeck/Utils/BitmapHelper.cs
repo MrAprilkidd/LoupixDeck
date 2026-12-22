@@ -1427,6 +1427,7 @@ public static class BitmapHelper
         // ResolveWallpaper bakes the 480×270 bitmap from the page's asset on demand.
         var (wallpaperToUse, opacityToUse) = ResolveWallpaper(config);
         ApplyTileOutlineSetting(config);
+        ApplyButtonBrightness(config);
 
         // All SkiaSharp drawing happens under the shared render gate so it can never
         // overlap another render/convert running on a different thread (see
@@ -1723,12 +1724,14 @@ public static class BitmapHelper
             DrawTouchButtonBackground(canvas, touchButton, wallpaper, wallpaperOpacity,
                 wallpaperSource, width, height);
 
+            int brightness = BeginButtonBrightness(canvas, width, height);
             if (touchButton.IconScrim)
                 DrawIconScrim(canvas, width, height);
 
             DrawLayers(canvas, touchButton.Layers, width, height, valueContext, inset);
             DrawStatusFlash(canvas, touchButton, width, height);
             if (showFolderBadge) DrawFolderBadgeIfLinked(canvas, touchButton, width, height);
+            EndButtonBrightness(canvas, brightness);
         }
 
         if (touchButton.TileOutline || ShowsTileOutlines)
@@ -1766,6 +1769,26 @@ public static class BitmapHelper
     /// <summary>Applies the active workspace's tile-outline setting for the next key renders.</summary>
     public static void ApplyTileOutlineSetting(LoupedeckConfig config) =>
         ShowsTileOutlines = config?.ActiveWorkspace?.TileOutlines ?? false;
+
+    /// <summary>Tile and icon brightness, 0–100. Wallpaper is drawn before this scale is applied.</summary>
+    public static int ButtonsBrightness { get; private set; } = 100;
+
+    /// <summary>Reads <see cref="LoupedeckConfig.ButtonsBrightness"/> for the next key renders.</summary>
+    public static void ApplyButtonBrightness(LoupedeckConfig config) =>
+        ButtonsBrightness = Math.Clamp(config?.ButtonsBrightness ?? 100, 0, 100);
+
+    private static int BeginButtonBrightness(SKCanvas canvas, int width, int height)
+    {
+        if (ButtonsBrightness >= 100) return 0;
+        byte alpha = (byte)Math.Clamp(ButtonsBrightness * 255 / 100, 0, 255);
+        using var paint = new SKPaint { Color = new SKColor(255, 255, 255, alpha) };
+        return canvas.SaveLayer(new SKRect(0, 0, width, height), paint);
+    }
+
+    private static void EndButtonBrightness(SKCanvas canvas, int restore)
+    {
+        if (restore != 0) canvas.RestoreToCount(restore);
+    }
 
     /// <summary>
     /// Sampling for a wallpaper cutout: the device draws it 1:1, where the default is exact; a
@@ -2047,6 +2070,7 @@ public static class BitmapHelper
             var bitmap = new SKBitmap(width, height);
             using var canvas = new SKCanvas(bitmap);
             canvas.Clear(SKColors.Transparent);
+            int brightness = BeginButtonBrightness(canvas, width, height);
             if (touchButton.IsFolderNavTile)
             {
                 DrawFolderNavChevron(canvas, touchButton.FolderNavTile, width, height);
@@ -2056,6 +2080,7 @@ public static class BitmapHelper
                 DrawLayers(canvas, touchButton.Layers, width, height, touchButton.ValueContext, inset);
                 if (showFolderBadge) DrawFolderBadgeIfLinked(canvas, touchButton, width, height);
             }
+            EndButtonBrightness(canvas, brightness);
             return bitmap;
         }
     }
@@ -3334,7 +3359,9 @@ public static class BitmapHelper
         var bitmap = new SKBitmap(width, height);
         using var canvas = new SKCanvas(bitmap);
 
+        ApplyButtonBrightness(config);
         DrawWallpaperOrColor(canvas, config, slotIndex, width, height, gridColumns, entry.BackColor, wallpaperSource);
+        int brightness = BeginButtonBrightness(canvas, width, height);
 
         if (entry.Image is { Width: > 0, Height: > 0 } image)
         {
@@ -3380,6 +3407,7 @@ public static class BitmapHelper
                 bold: entry.Bold);
         }
 
+        EndButtonBrightness(canvas, brightness);
         canvas.Flush();
         return bitmap;
     }
@@ -3403,6 +3431,69 @@ public static class BitmapHelper
 
         canvas.Flush();
         return bitmap;
+    }
+
+    /// <summary>
+    /// Renders the mixer and settings exit tile: dark scrim, bright white house, and a crisp outline.
+    /// </summary>
+    public static SKBitmap RenderFolderHomeButton(
+        LoupedeckConfig config,
+        int slotIndex,
+        int width,
+        int height,
+        int gridColumns,
+        SKRectI? wallpaperSource = null)
+    {
+        var bitmap = new SKBitmap(width, height);
+        using var canvas = new SKCanvas(bitmap);
+
+        ApplyButtonBrightness(config);
+        DrawFolderBackTileBackground(canvas, ResolveWallpaper(config).wallpaper, wallpaperSource, width, height);
+        int brightness = BeginButtonBrightness(canvas, width, height);
+        DrawFolderHomeHouse(canvas, width, height);
+        EndButtonBrightness(canvas, brightness);
+
+        canvas.Flush();
+        return bitmap;
+    }
+
+    private static void DrawFolderHomeHouse(SKCanvas canvas, int width, int height)
+    {
+        float cx = width / 2f;
+        float cy = height / 2f + height * 0.04f;
+        float size = Math.Min(width, height) * 0.34f;
+
+        using var fill = new SKPaint
+        {
+            Color = SKColors.White,
+            Style = SKPaintStyle.Fill,
+            IsAntialias = true
+        };
+        using var stroke = new SKPaint
+        {
+            Color = SKColors.White,
+            Style = SKPaintStyle.Stroke,
+            StrokeWidth = Math.Max(3f, Math.Min(width, height) * 0.045f),
+            StrokeJoin = SKStrokeJoin.Round,
+            StrokeCap = SKStrokeCap.Round,
+            IsAntialias = true
+        };
+
+        using var builder = new SKPathBuilder();
+        builder.MoveTo(cx, cy - size);
+        builder.LineTo(cx + size, cy - size * 0.15f);
+        builder.LineTo(cx + size * 0.62f, cy - size * 0.15f);
+        builder.LineTo(cx + size * 0.62f, cy + size * 0.85f);
+        builder.LineTo(cx - size * 0.62f, cy + size * 0.85f);
+        builder.LineTo(cx - size * 0.62f, cy - size * 0.15f);
+        builder.LineTo(cx - size, cy - size * 0.15f);
+        builder.Close();
+        using var house = builder.Detach();
+        canvas.DrawPath(house, fill);
+
+        using var door = new SKPaint { Color = new SKColor(20, 20, 24), IsAntialias = true };
+        canvas.DrawRect(new SKRect(cx - size * 0.18f, cy + size * 0.22f, cx + size * 0.18f, cy + size * 0.85f), door);
+        canvas.DrawPath(house, stroke);
     }
 
     /// <summary>

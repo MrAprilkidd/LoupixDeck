@@ -1260,6 +1260,7 @@ public partial class LoupedeckLiveSController(
         WatchFnProfile();
 
         deviceService.Device.DitherFramebuffer = config.DitheringEnabled;
+        BitmapHelper.ApplyButtonBrightness(config);
         await TryDeviceIo("setting the brightness",
             () => deviceService.Device.SetBrightness(EffectiveBrightness));
 
@@ -3577,8 +3578,11 @@ public partial class LoupedeckLiveSController(
 
                         if (slot == grid.BackSlotIndex)
                         {
-                            tiles[slot] = BitmapHelper.RenderFolderBackButton(config, slot, keySize, keySize,
-                                grid.Columns, wallpaperKey);
+                            tiles[slot] = folderNav.CurrentProvider?.UsesHomeExit == true
+                                ? BitmapHelper.RenderFolderHomeButton(config, slot, keySize, keySize,
+                                    grid.Columns, wallpaperKey)
+                                : BitmapHelper.RenderFolderBackButton(config, slot, keySize, keySize,
+                                    grid.Columns, wallpaperKey);
                         }
                         else if (entries.TryGetValue(slot, out var entry))
                         {
@@ -4613,6 +4617,16 @@ public partial class LoupedeckLiveSController(
                     // async void: an unhandled transport failure here would tear the process down.
                     await TryDeviceIo("setting the brightness",
                         () => deviceService.Device.SetBrightness(EffectiveBrightness));
+                    break;
+
+                case nameof(LoupedeckConfig.ButtonsBrightness):
+                    BitmapHelper.ApplyButtonBrightness(config);
+                    InvalidateRenderedTouchButtons();
+                    await TryDeviceIo("setting the button brightness", ReapplySimpleButtonColors);
+                    if (folderNav.IsActive)
+                        OnFolderStateChanged();
+                    else
+                        await RedrawCurrentTouchPage();
                     break;
 
                 case nameof(LoupedeckConfig.CurrentTouchPageIndex):

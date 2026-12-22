@@ -532,6 +532,13 @@ public partial class LoupedeckConfig : ObservableObject
     [ObservableProperty]
     public partial int Brightness { get; set; } = 100;
 
+    /// <summary>
+    /// Tile, icon, and LED brightness as a percent of full (0–100). Independent of
+    /// <see cref="Brightness"/>, which dims the whole panel including the live wallpaper.
+    /// </summary>
+    [ObservableProperty]
+    public partial int ButtonsBrightness { get; set; } = 100;
+
     // Ordered dithering when downsampling to the panel's RGB565 framebuffer. Trades the
     // hard steps of a gradient for a fine pattern the eye averages into intermediate tones.
     // Matters most on the Razer Stream Controller, whose panel discards the low bit of red

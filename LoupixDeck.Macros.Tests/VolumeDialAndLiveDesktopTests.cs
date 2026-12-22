@@ -95,6 +95,43 @@ public class VolumeDialAndLiveDesktopTests
         Assert.Equal("HomeDeck.Mixer", LoupixDeck.Commands.HomeDeckMixerCommand.CommandName);
         Assert.Equal("HomeDeck.ToggleVolumeBank", LoupixDeck.Commands.HomeDeckToggleVolumeBankCommand.CommandName);
         Assert.Equal("HomeDeck.Volume", LoupixDeck.Commands.HomeDeckVolumeCommand.CommandName);
+        Assert.Equal("HomeDeck.Settings", LoupixDeck.Commands.HomeDeckSettingsCommand.CommandName);
+    }
+
+    [Fact]
+    public void Mixer_live_layout_keeps_apps_above_the_system_row()
+    {
+        var grid = new LoupixDeck.Services.FolderNavigation.FolderGrid
+        {
+            Columns = 4,
+            Rows = 3,
+            HasSideStrips = true
+        };
+
+        Assert.Equal(new[] { 0, 1, 2, 3, 4, 5, 6, 7 }, LoupixDeck.Services.HomeDeckMixer.MixerLayout.AppSlots(grid));
+        Assert.Equal(new[] { 9, 10, 11 }, LoupixDeck.Services.HomeDeckMixer.MixerLayout.SystemSlots(grid));
+        Assert.Equal(8, grid.BackSlotIndex);
+        Assert.Equal(2, LoupixDeck.Services.HomeDeckMixer.MixerLayout.PageCount(9, 4, 8, 3));
+        Assert.Equal(1, LoupixDeck.Services.HomeDeckMixer.MixerLayout.PageCount(0, 0, 8, 3));
+    }
+
+    [Fact]
+    public void Settings_catalog_starts_with_the_two_brightness_dials()
+    {
+        var config = new LoupedeckConfig { Brightness = 80, ButtonsBrightness = 55 };
+        var entries = LoupixDeck.Services.HomeDeckSettings.HomeDeckSettingsCatalog.Create(config);
+
+        Assert.Equal(2, entries.Count);
+        Assert.Equal("total-brightness", entries[0].Id);
+        Assert.Equal(0, entries[0].DialIndex);
+        Assert.Equal(80, entries[0].Read());
+        Assert.Equal("buttons-brightness", entries[1].Id);
+        Assert.Equal(1, entries[1].DialIndex);
+        Assert.Equal(55, entries[1].Read());
+
+        entries[1].Write(140);
+        Assert.Equal(100, config.ButtonsBrightness);
+        Assert.Equal(60, LoupixDeck.Services.HomeDeckSettings.HomeDeckSettingsCatalog.StepBy(55, 1));
     }
 
     private static int HomeDeckMixerServiceSlot(int dial) =>

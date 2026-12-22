@@ -84,9 +84,16 @@ public static class LiveDesktopCapture
         // WorkerW composites SHELLDLL_DefView desktop icons on top of the wallpaper.
         if (TryFindWpeWindow(monitor, out IntPtr wpe) && wpe != IntPtr.Zero)
         {
-            if (TryCaptureHwnd(wpe, monitor, width, height, scaling, destination, preferDwm: true))
+            if (TryCaptureIconFree(wpe, width, height, destination))
                 return true;
+
+            // A Wallpaper Engine window is present, so do not fall back to Progman or
+            // WorkerW. Those captures include the desktop icons.
+            LogCaptureFailure("Wallpaper Engine window found, icon-free capture failed");
+            return false;
         }
+
+        LogCaptureFailure("WPEDesktopDX11Window not found");
 
         // No WPE window: capture the WorkerW that sits behind DefView, still rejecting a
         // frame that is entirely black. Never hide or toggle desktop icons.
@@ -94,6 +101,48 @@ public static class LiveDesktopCapture
             return TryCaptureHwnd(worker, monitor, width, height, scaling, destination, preferDwm: true);
 
         return false;
+    }
+
+    private static bool TryCaptureIconFree(IntPtr hwnd, int width, int height, SKBitmap destination)
+    {
+        if (LiveDesktopGraphicsCapture.TryCapture(hwnd, destination, out string graphicsFailure)
+            && HasVisiblePixels(destination))
+        {
+            LastMethod = "GraphicsCapture";
+            _lastFailure = null;
+            return true;
+        }
+
+        LogCaptureFailure("GraphicsCapture on WPEDesktopDX11Window: " + (graphicsFailure ?? "black frame"));
+
+        if (!GetWindowRect(hwnd, out RECT windowRect))
+        {
+            LogCaptureFailure("GetWindowRect failed for WPEDesktopDX11Window");
+            return false;
+        }
+
+        int srcW = Math.Max(1, windowRect.Right - windowRect.Left);
+        int srcH = Math.Max(1, windowRect.Bottom - windowRect.Top);
+        if (TryCaptureDwmThumbnail(hwnd, srcW, srcH, 0, 0, srcW, srcH, width, height,
+                BitmapHelper.ScalingOption.Fill, destination)
+            && HasVisiblePixels(destination))
+        {
+            LastMethod = "DwmThumbnail";
+            _lastFailure = null;
+            return true;
+        }
+
+        return false;
+    }
+
+    private static string _lastFailure;
+
+    private static void LogCaptureFailure(string reason)
+    {
+        if (string.Equals(_lastFailure, reason, StringComparison.Ordinal))
+            return;
+        _lastFailure = reason;
+        Console.WriteLine("[Wallpaper] icon-free capture failed: " + reason);
     }
 
     private static bool TryCaptureHwnd(IntPtr hwnd, RECT monitor, int width, int height,
@@ -113,6 +162,17 @@ public static class LiveDesktopCapture
         int cropY = Math.Clamp(monitor.Top - windowRect.Top, 0, Math.Max(0, srcH - 1));
         int cropW = Math.Clamp(monitor.Right - monitor.Left, 1, srcW - cropX);
         int cropH = Math.Clamp(monitor.Bottom - monitor.Top, 1, srcH - cropY);
+
+        string graphicsFailure = null;
+        if (preferDwm && LiveDesktopGraphicsCapture.TryCapture(hwnd, destination, out graphicsFailure)
+            && HasVisiblePixels(destination))
+        {
+            LastMethod = "GraphicsCapture";
+            return true;
+        }
+
+        if (preferDwm && !string.IsNullOrWhiteSpace(graphicsFailure))
+            LogCaptureFailure("GraphicsCapture: " + graphicsFailure);
 
         if (preferDwm && TryCaptureDwmThumbnail(hwnd, srcW, srcH, cropX, cropY, cropW, cropH, width, height, scaling, destination)
             && HasVisiblePixels(destination))
@@ -151,7 +211,7 @@ public static class LiveDesktopCapture
 
             previous = SelectObject(memoryDc, bitmap);
 
-            bool painted = PrintWindow(wallpaper, memoryDc, PwRenderFullContent);
+            bool painted = PrintWindow(hwnd, memoryDc, PwRenderFullContent);
             if (!painted)
                 painted = BitBlt(memoryDc, 0, 0, srcW, srcH, windowDc, 0, 0, SrcCopy);
             if (!painted) return false;
@@ -200,13 +260,24 @@ public static class LiveDesktopCapture
         int width, int height, BitmapHelper.ScalingOption scaling, SKBitmap destination)
     {
         EnsureHostWindow();
-        if (_hostWindow == IntPtr.Zero) return false;
+        if (_hostWindow == IntPtr.Zero)
+        {
+            LogCaptureFailure("DWM host window was not created");
+            return false;
+        }
 
+        // DWM composites thumbnails only onto a visible window. Keep it off-screen,
+        // non-activating, and click-through so the desktop and foreground app stay untouched.
         SetWindowPos(_hostWindow, IntPtr.Zero, -32000, -32000, srcW, srcH,
             SwpNoActivate | SwpNoZOrder | SwpNoOwnerZOrder);
+        ShowWindow(_hostWindow, SwShowNoActivate);
 
-        if (DwmRegisterThumbnail(_hostWindow, source, out IntPtr thumb) != 0 || thumb == IntPtr.Zero)
+        int registered = DwmRegisterThumbnail(_hostWindow, source, out IntPtr thumb);
+        if (registered != 0 || thumb == IntPtr.Zero)
+        {
+            LogCaptureFailure("DwmRegisterThumbnail hr=0x" + registered.ToString("X8"));
             return false;
+        }
 
         try
         {
@@ -219,14 +290,25 @@ public static class LiveDesktopCapture
                 Visible = true,
                 SourceClientAreaOnly = false
             };
-            if (DwmUpdateThumbnailProperties(thumb, ref props) != 0)
+            int updated = DwmUpdateThumbnailProperties(thumb, ref props);
+            if (updated != 0)
+            {
+                LogCaptureFailure("DwmUpdateThumbnailProperties hr=0x" + updated.ToString("X8"));
                 return false;
+            }
 
             // Give DWM a moment to compose the thumbnail into the host.
-            DwmFlush();
+            int flushed = DwmFlush();
+            if (flushed != 0)
+                LogCaptureFailure("DwmFlush hr=0x" + flushed.ToString("X8"));
 
-            return TryCaptureGdi(_hostWindow, srcW, srcH, cropX, cropY, cropW, cropH,
-                width, height, scaling, destination);
+            // PrintWindow does not include DWM thumbnails. Capture the composed host instead.
+            if (LiveDesktopGraphicsCapture.TryCapture(_hostWindow, destination, out string hostFailure)
+                && HasVisiblePixels(destination))
+                return true;
+
+            LogCaptureFailure("GraphicsCapture on DWM host: " + (hostFailure ?? "black frame"));
+            return false;
         }
         finally
         {
@@ -255,16 +337,18 @@ public static class LiveDesktopCapture
         }
 
         _hostWindow = CreateWindowEx(
-            WsExToolWindow | WsExNoActivate | WsExTransparent | WsExLayered,
+            WsExToolWindow | WsExNoActivate | WsExTransparent,
             "HomeDeckLiveWallpaperHost",
             "",
-            WsPopup,
+            WsPopup | WsVisible,
             -32000, -32000, 16, 16,
             IntPtr.Zero, IntPtr.Zero, GetModuleHandle(null), IntPtr.Zero);
 
         // Show without activating so DWM will compose the thumbnail. Off-screen and
         // WS_EX_NOACTIVATE keep the foreground window untouched.
-        if (_hostWindow != IntPtr.Zero)
+        if (_hostWindow == IntPtr.Zero)
+            LogCaptureFailure("CreateWindowEx failed for the DWM thumbnail host");
+        else
             ShowWindow(_hostWindow, SwShowNoActivate);
     }
 
@@ -622,6 +706,7 @@ public static class LiveDesktopCapture
     private const int WsExTransparent = 0x00000020;
     private const int WsExLayered = 0x00080000;
     private const uint WsPopup = 0x80000000;
+    private const uint WsVisible = 0x10000000;
     private const uint SwpNoActivate = 0x0010;
     private const uint SwpNoZOrder = 0x0004;
     private const uint SwpNoOwnerZOrder = 0x0200;

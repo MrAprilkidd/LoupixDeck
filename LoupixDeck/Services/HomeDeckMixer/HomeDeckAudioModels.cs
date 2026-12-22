@@ -23,10 +23,15 @@ public sealed class HomeDeckAudioTarget
     public string Name { get; init; }
     public string Channel { get; init; }
     public string ProcessName { get; init; }
+    public int ProcessId { get; init; }
+    public string IconPath { get; init; }
     public float Volume { get; init; }
     public bool Muted { get; init; }
     public bool Running { get; init; } = true;
     public bool SystemSounds { get; init; }
+
+    /// <summary>True for a playback or capture endpoint shown on the mixer system row.</summary>
+    public bool SystemChannel { get; init; }
 
     public string LinkKind => Kind == HomeDeckAudioKind.Session ? "session" : "endpoint";
 
