@@ -335,7 +335,7 @@ public abstract class FileDialogHelper
             AllowMultiple = false,
             FileTypeFilter =
             [
-                new FilePickerFileType("LoupixDeck profile package")
+                new FilePickerFileType("Home Deck profile package")
                 {
                     Patterns = [$"*.{ProfilePackageFiles.Extension}"]
                 },
@@ -367,7 +367,7 @@ public abstract class FileDialogHelper
             ShowOverwritePrompt = true,
             FileTypeChoices =
             [
-                new FilePickerFileType("LoupixDeck profile package")
+                new FilePickerFileType("Home Deck profile package")
                 {
                     Patterns = [$"*.{ProfilePackageFiles.Extension}"]
                 }

@@ -127,11 +127,41 @@ public class TouchButton : StatefulButton
     public DialRenderContext? ValueContext =>
         DisplayValue is { } value ? new DialRenderContext(null, value) : null;
 
+    /// <summary>Runtime-only status flash after a background action. Never persisted.</summary>
+    [JsonIgnore]
+    public TouchStatusFlash StatusFlash { get; set; }
+
+    [JsonIgnore]
+    public bool IconScrim
+    {
+        get => ActiveState?.IconScrim ?? false;
+        set
+        {
+            if (ActiveState == null || ActiveState.IconScrim == value) return;
+            ActiveState.IconScrim = value;
+            OnPropertyChanged(nameof(IconScrim));
+            OnPropertyChanged(nameof(TileOutline));
+        }
+    }
+
+    [JsonIgnore]
+    public bool TileOutline
+    {
+        get => ActiveState?.TileOutline ?? false;
+        set
+        {
+            if (ActiveState == null || ActiveState.TileOutline == value) return;
+            ActiveState.TileOutline = value;
+            OnPropertyChanged(nameof(TileOutline));
+        }
+    }
+
     protected override void RaiseActiveStateProjections()
     {
         OnPropertyChanged(nameof(Layers));
         OnPropertyChanged(nameof(BackColor));
         OnPropertyChanged(nameof(BackgroundEnabled));
+        OnPropertyChanged(nameof(IconScrim));
         OnPropertyChanged(nameof(VibrationEnabled));
         OnPropertyChanged(nameof(VibrationPattern));
         OnPropertyChanged(nameof(ShowsCommandHint));

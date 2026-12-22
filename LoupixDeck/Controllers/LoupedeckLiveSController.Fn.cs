@@ -163,7 +163,17 @@ public partial class LoupedeckLiveSController
     /// goes dark (#779). An fn key with its own command keeps its colour.
     /// </summary>
     private Avalonia.Media.Color ShownLed(SimpleButton button) =>
-        _isDeviceOff ? LedColourWhileOff(button) : FnLed(button);
+        ScaleLed(_isDeviceOff ? LedColourWhileOff(button) : FnLed(button));
+
+    private Avalonia.Media.Color ScaleLed(Avalonia.Media.Color color)
+    {
+        int brightness = config.EffectiveBottomButtonsBrightness;
+        if (brightness >= 100) return color;
+        return Avalonia.Media.Color.FromRgb(
+            (byte)(color.R * brightness / 100),
+            (byte)(color.G * brightness / 100),
+            (byte)(color.B * brightness / 100));
+    }
 
     /// <summary>The colour while the device is on. Also used by the restore path, which runs
     /// before the device counts as on again.</summary>

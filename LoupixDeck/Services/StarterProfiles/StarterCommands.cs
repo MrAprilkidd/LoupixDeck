@@ -9,7 +9,7 @@ internal static class StarterCommands
 
     public static string Workspace(Guid id) => $"System.GotoWorkspace({id})";
 
-    public const string Clock = "DynamicText.Clock(HH:mm)";
+    public const string Clock = "HomeDeck.ClockDate";
 
     public static readonly string PlayPause = Keys("PlayPause");
     public static readonly string PreviousTrack = Keys("PrevTrack");
@@ -23,8 +23,14 @@ internal static class StarterCommands
 
     public const string ProjectUrl = "https://github.com/RadiatorTwo/LoupixDeck";
 
+    /// <summary>
+    /// Live Audio-plugin volume on a dial: turn to change the default output, press to mute.
+    /// The host reads the adjustment value for the side-strip bar/arc and percentage.
+    /// </summary>
+    public const string DefaultVolume = "Audio.Volume(@default)";
+
     /// <summary>The system volume on a dial: turn to change it, press to mute.</summary>
-    public static StarterDial VolumeDial => new("Volume", VolumeDown, VolumeUp, Mute);
+    public static StarterDial VolumeDial => new("Volume", DefaultVolume, DefaultVolume, DefaultVolume);
 
     /// <summary>Track skipping on a dial: turn to skip, press to play or pause.</summary>
     public static StarterDial TrackDial => new("Track", PreviousTrack, NextTrack, PlayPause);

@@ -112,7 +112,7 @@
         <Border BorderBrush="{DynamicResource AppBorderSubtle}" BorderThickness="1,0,0,0">
             <DockPanel>
                 <!-- Header: title, folder count, new and delete. -->
-                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto,Auto,Auto" Margin="8,8,8,6">
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto" Margin="8,8,8,6">
                     <TextBlock Grid.Column="0" Classes="section-header" Margin="6,0,0,0"
                                VerticalAlignment="Center"
                                Text="{loc:Tr FolderPanel_Title}" />
@@ -123,13 +123,17 @@
                     <ToggleButton Grid.Column="2" Classes="panel-action" Content="&#xF178B;"
                                   IsChecked="{Binding ShowFolderBadges}"
                                   ToolTip.Tip="{loc:Tr FolderPanel_ShowBadges}" />
+                    <ToggleButton Grid.Column="3" Classes="panel-action"
+                                  IsChecked="{Binding TileOutlines}"
+                                  Content="&#xF0766;"
+                                  ToolTip.Tip="{loc:Tr FolderPanel_TileOutlines}" />
                     <!-- mdi-folder-plus-outline -->
-                    <Button Grid.Column="3" Classes="panel-action" Content="&#xF0B9D;"
+                    <Button Grid.Column="4" Classes="panel-action" Content="&#xF0B9D;"
                             IsEnabled="{Binding CanEditStructure}"
                             ToolTip.Tip="{loc:Tr FolderPanel_NewFolder}"
                             Command="{Binding NewFolderCommand}" />
                     <!-- mdi-delete-outline -->
-                    <Button Grid.Column="4" Classes="panel-action" Content="&#xF09E7;"
+                    <Button Grid.Column="5" Classes="panel-action" Content="&#xF09E7;"
                             IsEnabled="{Binding CanDeleteCurrent}"
                             ToolTip.Tip="{loc:Tr FolderPanel_DeleteFolder}"
                             Command="{Binding DeleteCurrentCommand}" />

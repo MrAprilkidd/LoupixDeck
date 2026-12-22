@@ -55,6 +55,9 @@ public sealed class WallpaperAnimationManager : IWallpaperAnimationManager, IDis
     private string _playingPath;
     private int _playingFps;
     private BitmapHelper.ScalingOption _playingScaling;
+    private bool _playingLive;
+    private int _playingMonitor;
+    private int? _playingCropLeft;
 
     // So a missing file or a missing ffmpeg is reported once per clip rather than per page change.
     private string _lastReportedProblemPath;
@@ -164,6 +167,29 @@ public sealed class WallpaperAnimationManager : IWallpaperAnimationManager, IDis
         return true;
     }
 
+    public bool TryRedirectFolderRedraw(SKBitmap[] tiles)
+    {
+        var source = _source;
+        if (source is not { IsActive: true })
+        {
+            if (tiles != null)
+            {
+                foreach (SKBitmap tile in tiles) tile?.Dispose();
+            }
+            return false;
+        }
+
+        source.SetFolderTiles(tiles);
+        _scheduler.RequestFrame(source);
+        return true;
+    }
+
+    public void ClearFolderOverlay()
+    {
+        _source?.SetFolderTiles(null);
+        RequestFrame();
+    }
+
     public bool TryRedirectStripRedraw(RotarySide side, SKBitmap foreground)
     {
         var source = _source;
@@ -193,6 +219,10 @@ public sealed class WallpaperAnimationManager : IWallpaperAnimationManager, IDis
     {
         var device = _deviceService?.Device;
         if (button == null || device == null || _config == null) return;
+
+        // Side-strip slots (12/13) are 60×270 and owned by the strip renderer. Painting them
+        // as 90×90 keys would blank the desktop preview while a clip or live mirror plays.
+        if (button.Index >= device.Columns * device.Rows) return;
 
         BitmapHelper.RenderTouchButtonOverForeground(button, _config, device.KeySize, device.KeySize,
             device.GetWallpaperKeyRect(button.Index), () => source.GetForeground(button));
@@ -238,10 +268,15 @@ public sealed class WallpaperAnimationManager : IWallpaperAnimationManager, IDis
         var slot = _watchedSlot;
         if (slot == null) return;
 
-        var path = slot.HasVideo ? slot.VideoPath : null;
-        if (path == _playingPath &&
-            slot.VideoFps == _playingFps &&
-            slot.ScalingOption == _playingScaling)
+        var live = slot.HasLiveDesktop;
+        var path = live ? LivePlaybackId : slot.HasVideo ? slot.VideoPath : null;
+        var fps = live ? slot.LiveDesktopFps : slot.VideoFps;
+        if (live == _playingLive &&
+            path == _playingPath &&
+            fps == _playingFps &&
+            slot.ScalingOption == _playingScaling &&
+            (!live || (slot.LiveDesktopMonitor == _playingMonitor &&
+                       slot.LiveDesktopCropLeftPercent == _playingCropLeft)))
         {
             // A paused or single-frame clip sends no new frame on its own to show the change.
             RequestFrame();
@@ -297,7 +332,20 @@ public sealed class WallpaperAnimationManager : IWallpaperAnimationManager, IDis
         // over, rather than killing ffmpeg and decoding the clip into a fresh ring again.
         var running = _source;
         if (running is { IsRunning: true } && device != null && ReferenceEquals(running.Device, device) &&
-            slot is { HasVideo: true } && slot.VideoPath == _playingPath &&
+            slot is { HasLiveDesktop: true } && _playingLive &&
+            slot.LiveDesktopFps == _playingFps && slot.ScalingOption == _playingScaling &&
+            slot.LiveDesktopMonitor == _playingMonitor &&
+            slot.LiveDesktopCropLeftPercent == _playingCropLeft)
+        {
+            running.Retarget(slot);
+            running.InvalidateAllButtons();
+            UpdateEnabled();
+            RequestFrame();
+            return;
+        }
+
+        if (running is { IsRunning: true } && device != null && ReferenceEquals(running.Device, device) &&
+            slot is { HasLiveDesktop: false, HasVideo: true } && slot.VideoPath == _playingPath &&
             slot.VideoFps == _playingFps && slot.ScalingOption == _playingScaling)
         {
             running.Retarget(slot);
@@ -309,9 +357,12 @@ public sealed class WallpaperAnimationManager : IWallpaperAnimationManager, IDis
 
         Stop();
 
-        if (slot is not { HasVideo: true }) return;
-
         if (device == null) return;
+
+        if (slot is { HasLiveDesktop: true } && TryStartLiveDesktop(device, slot))
+            return;
+
+        if (slot is not { HasVideo: true }) return;
 
         if (!File.Exists(slot.VideoPath))
         {
@@ -339,11 +390,47 @@ public sealed class WallpaperAnimationManager : IWallpaperAnimationManager, IDis
         _playingPath = slot.VideoPath;
         _playingFps = slot.VideoFps;
         _playingScaling = slot.ScalingOption;
+        _playingLive = false;
         _lastReportedProblemPath = null;
 
         UpdateEnabled();
         _scheduler.Register(source);
         Console.WriteLine($"[Wallpaper] playing '{slot.VideoName ?? slot.VideoPath}' at {slot.VideoFps} fps.");
+    }
+
+    private const string LivePlaybackId = "live-desktop";
+
+    /// <summary>
+    /// Starts a live desktop / Wallpaper Engine capture. On failure the still or clip on the
+    /// slot is left to render as before.
+    /// </summary>
+    private bool TryStartLiveDesktop(LoupedeckDevice.Device.LoupedeckDevice device, WallpaperSlot slot)
+    {
+        var fps = LoupixDeck.Services.LiveWallpaper.LiveDesktopCapture.ClampFps(slot.LiveDesktopFps);
+        var stream = new LiveDesktopFrameStream(device.Geometry.PanelWidth, device.Geometry.PanelHeight,
+            fps, slot.LiveDesktopMonitor, slot.ScalingOption, slot.LiveDesktopCropLeftPercent);
+        var source = new WallpaperAnimationSource(device, _config, slot, MayPushFrame,
+            _deviceService.GetTemporaryTextTile, fps, stream);
+        if (!source.Start())
+        {
+            source.Dispose();
+            return false;
+        }
+
+        _source = source;
+        _playingPath = LivePlaybackId;
+        _playingFps = slot.LiveDesktopFps;
+        _playingScaling = slot.ScalingOption;
+        _playingLive = true;
+        _playingMonitor = slot.LiveDesktopMonitor;
+        _playingCropLeft = slot.LiveDesktopCropLeftPercent;
+        _lastReportedProblemPath = null;
+
+        UpdateEnabled();
+        _scheduler.Register(source);
+        string method = LoupixDeck.Services.LiveWallpaper.LiveDesktopCapture.LastMethod ?? "unknown";
+        Console.WriteLine($"[Wallpaper] live desktop mirror ({method}) at {fps} fps (monitor {slot.LiveDesktopMonitor}).");
+        return true;
     }
 
     private void WatchSlot(WallpaperSlot slot)
@@ -362,6 +449,9 @@ public sealed class WallpaperAnimationManager : IWallpaperAnimationManager, IDis
         _source = null;
         _playingPath = null;
         _playingFps = 0;
+        _playingLive = false;
+        _playingMonitor = 0;
+        _playingCropLeft = null;
 
         if (source == null) return;
 
@@ -395,7 +485,6 @@ public sealed class WallpaperAnimationManager : IWallpaperAnimationManager, IDis
         // Switching it back on repaints the page, which hands the redraw to the clip again.
         _deviceProvider.GetService<Controllers.IDeviceController>()?.IsDeviceOff != true &&
         !_screensaverActive &&
-        !_folderNav.IsActive &&
         !_fullDisplay.IsActive &&
         !_exclusiveMode.Owns(ExclusiveControlScope.TouchButtons);
 

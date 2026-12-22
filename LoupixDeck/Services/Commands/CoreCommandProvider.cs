@@ -61,6 +61,28 @@ public class CoreCommandProvider : ICommandProvider
                 }
             }
 
+            bool isAdjustment = false;
+            Func<string[], int?, int, Task> applyAdjustment = null;
+            Func<string[], int?, Task> applyReset = null;
+            Func<string[], int?, AdjustmentValue?> getValue = null;
+
+            if (_sysCommandService.TryGetCommandType(name, out Type adjustType)
+                && typeof(LoupixDeck.Commands.Base.ICoreAdjustmentCommand).IsAssignableFrom(adjustType))
+            {
+                try
+                {
+                    var adjustment = (LoupixDeck.Commands.Base.ICoreAdjustmentCommand)ActivatorUtilities.CreateInstance(_serviceProvider, adjustType);
+                    isAdjustment = true;
+                    applyAdjustment = (parms, _, ticks) => adjustment.ApplyAdjustment(parms, ticks);
+                    applyReset = (parms, _) => adjustment.ApplyReset(parms);
+                    getValue = (parms, _) => adjustment.GetValue(parms);
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"CoreCommandProvider: failed to instantiate adjustment command '{name}': {ex.Message}");
+                }
+            }
+
             bool isImage = false;
             Func<string[], IReadOnlyList<SequenceCommand>, string, string, IRenderCanvas, bool> renderImage = null;
 
@@ -103,7 +125,11 @@ public class CoreCommandProvider : ICommandProvider
                 Execute = (parameters, _, _, _) => _sysCommandService.ExecuteCommand(capturedName, parameters),
                 GetText = getText,
                 IsImageDisplayCommand = isImage,
-                RenderImage = renderImage
+                RenderImage = renderImage,
+                IsAdjustmentCommand = isAdjustment,
+                ApplyAdjustment = applyAdjustment,
+                ApplyReset = applyReset,
+                GetValue = getValue
             });
         }
 
@@ -147,6 +173,8 @@ public class CoreCommandProvider : ICommandProvider
             // Switching another button's state (#651) — assignable to every button type.
             "Button States" => ButtonTargets.All,
             "Dynamic Text" => ButtonTargets.TouchButton,
+            "Home Deck" => ButtonTargets.All,
+            "Grok Bot" => ButtonTargets.All,
             // "Button Control" and anything unmapped is not menu-assignable.
             _ => ButtonTargets.None
         };

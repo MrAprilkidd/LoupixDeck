@@ -97,6 +97,8 @@ public partial class SettingsViewModel : DialogViewModelBase<DialogResult>
 
     public IRelayCommand<TouchButtonPage> EditWallpaperCommand => field ??= Relay.Create<TouchButtonPage>(p => _ = EditWallpaper(p), p => p != null);
 
+    public IRelayCommand UsePageAsProfileWallpaperCommand => field ??= Relay.Create(UsePageAsProfileWallpaper);
+
     // A page that shows an earlier page's background copies that one, because that is what its
     // thumbnail shows (issue #663).
     public IRelayCommand<TouchButtonPage> CopyPageBackgroundCommand => field ??= Relay.Create<TouchButtonPage>(
@@ -1599,6 +1601,18 @@ public partial class SettingsViewModel : DialogViewModelBase<DialogResult>
         if (page == null) return;
         await _dialogService.ShowDialogAsync<TouchPageWallpaperSettingsViewModel, DialogResult>(
             vm => vm.Initialize(page));
+    }
+
+    private void UsePageAsProfileWallpaper()
+    {
+        TouchButtonPage page = Config?.CurrentTouchButtonPage;
+        if (page == null || Config.ActiveProfile == null)
+            return;
+
+        WallpaperSlot source = page.HasOwnBackground()
+            ? page.MainWallpaper
+            : page.InheritedWallpaperSource?.MainWallpaper ?? page.MainWallpaper;
+        Config.ActiveProfile.DefaultWallpaper = source?.Clone();
     }
 
     private void OnClipboardChanged() =>

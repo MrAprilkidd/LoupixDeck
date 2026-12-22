@@ -282,11 +282,16 @@ public class TouchPageWallpaperSettingsViewModel : DialogViewModelBase<TouchButt
         OnPropertyChanged(nameof(WallpaperPositionY));
         OnPropertyChanged(nameof(WallpaperMirror));
         OnPropertyChanged(nameof(HasActiveVideo));
+        OnPropertyChanged(nameof(HasActiveLiveDesktop));
+        OnPropertyChanged(nameof(HasActiveMotion));
         OnPropertyChanged(nameof(HasActiveContent));
         OnPropertyChanged(nameof(ActiveContentKind));
         OnPropertyChanged(nameof(SelectedMediaName));
         OnPropertyChanged(nameof(ShowImageAdjustments));
         OnPropertyChanged(nameof(VideoFps));
+        OnPropertyChanged(nameof(LiveDesktopMirror));
+        OnPropertyChanged(nameof(LiveDesktopFps));
+        OnPropertyChanged(nameof(LiveDesktopMonitor));
         NotifyFillChanged();
     }
 
@@ -295,11 +300,12 @@ public class TouchPageWallpaperSettingsViewModel : DialogViewModelBase<TouchButt
     public bool HasActiveImage => ActiveSlot?.HasImage ?? false;
 
     /// <summary>Whether the slot holds anything at all — what "Remove" acts on.</summary>
-    public bool HasActiveContent => HasActiveImage || HasActiveVideo;
+    public bool HasActiveContent => HasActiveImage || HasActiveVideo || HasActiveLiveDesktop;
 
     /// <summary>Names what the slot is holding, so one picker still says which kind it picked.</summary>
     public string ActiveContentKind => ActiveSlot switch
     {
+        { HasLiveDesktop: true } => Loc.Tr("Wallpaper_LiveDesktop"),
         { HasVideo: true } => "Video clip",
         { HasImage: true } => "Image",
         { HasFill: true } => Loc.Tr("Wallpaper_Fill_Kind"),
@@ -314,6 +320,9 @@ public class TouchPageWallpaperSettingsViewModel : DialogViewModelBase<TouchButt
         {
             var slot = ActiveSlot;
             if (slot == null) return "Nothing selected";
+
+            if (slot.HasLiveDesktop)
+                return Loc.Tr("Wallpaper_LiveDesktop");
 
             if (slot.HasVideo)
                 return string.IsNullOrWhiteSpace(slot.VideoName)
@@ -369,7 +378,7 @@ public class TouchPageWallpaperSettingsViewModel : DialogViewModelBase<TouchButt
     /// The generated background is an alternative to a wallpaper, so its editor only shows while the
     /// slot holds no image or clip. Its settings stay stored either way.
     /// </summary>
-    public bool ShowFillEditor => !HasActiveImage && !HasActiveVideo;
+    public bool ShowFillEditor => !HasActiveImage && !HasActiveVideo && !HasActiveLiveDesktop;
 
     /// <summary>Whether the generated background is switched on, gating its other controls.</summary>
     public bool IsFillEnabled
@@ -437,11 +446,52 @@ public class TouchPageWallpaperSettingsViewModel : DialogViewModelBase<TouchButt
 
     public bool HasActiveVideo => ActiveSlot?.HasVideo ?? false;
 
+    public bool HasActiveLiveDesktop => ActiveSlot?.HasLiveDesktop ?? false;
+
+    /// <summary>Whether a clip or the live desktop mirror is driving the panel.</summary>
+    public bool HasActiveMotion => HasActiveVideo || HasActiveLiveDesktop;
+
+    public bool LiveDesktopMirror
+    {
+        get => ActiveSlot?.LiveDesktopMirror ?? false;
+        set
+        {
+            if (ActiveSlot == null || !SupportsVideo) return;
+            ActiveSlot.LiveDesktopMirror = value;
+            OnPropertyChanged();
+            NotifyActiveSettingsChanged();
+            RefreshPreviews();
+        }
+    }
+
+    public int LiveDesktopFps
+    {
+        get => ActiveSlot?.LiveDesktopFps ?? 15;
+        set
+        {
+            if (ActiveSlot == null) return;
+            ActiveSlot.LiveDesktopFps = LoupixDeck.Services.LiveWallpaper.LiveDesktopCapture.ClampFps(value);
+            OnPropertyChanged();
+        }
+    }
+
+    public int LiveDesktopMonitor
+    {
+        get => ActiveSlot?.LiveDesktopMonitor ?? 0;
+        set
+        {
+            if (ActiveSlot == null) return;
+            ActiveSlot.LiveDesktopMonitor = Math.Max(0, value);
+            OnPropertyChanged();
+        }
+    }
+
     /// <summary>
     /// Whether the scaling/position/mirror controls apply. They do not while a clip is selected —
     /// ffmpeg scales it to the panel and the overlay reads only <see cref="WallpaperOpacity"/> from
     /// the slot — so the dialog hides them rather than offering settings with no effect. The stored
-    /// values are untouched and come back with the still image.
+    /// values are untouched and come back with the still image. A live desktop mirror honours
+    /// Fit/Fill/Stretch, so those stay available.
     /// </summary>
     public bool ShowImageAdjustments => !HasActiveVideo;
 
@@ -475,6 +525,9 @@ public class TouchPageWallpaperSettingsViewModel : DialogViewModelBase<TouchButt
                 return _mainPreviewBuffer.Show(_portraitPicture.Get(_main, _display, landscape: IsWindow && _windowLandscape));
 
             var slot = _main;
+            if (slot is { HasLiveDesktop: true } && !IsWheel)
+                return _mainPreviewBuffer.Show(CaptureLivePreview(slot));
+
             if (slot is { HasVideo: true } && !IsWheel)
                 return _mainPreviewBuffer.Show(GetPosterFrame(slot.VideoPath));
 
@@ -506,6 +559,25 @@ public class TouchPageWallpaperSettingsViewModel : DialogViewModelBase<TouchButt
         _poster = VideoPosterFrame.Extract(path, _geometry.PanelWidth, _geometry.PanelHeight);
         _posterPath = path;
         return _poster;
+    }
+
+    private SKBitmap _livePreview;
+
+    /// <summary>One live desktop frame for the settings preview, or the still wallpaper when capture is unavailable.</summary>
+    private SKBitmap CaptureLivePreview(WallpaperSlot slot)
+    {
+        if (_livePreview == null || _livePreview.Width != _mainWidth || _livePreview.Height != _mainHeight)
+        {
+            _livePreview?.Dispose();
+            _livePreview = new SKBitmap(new SKImageInfo(_mainWidth, _mainHeight, SKColorType.Bgra8888, SKAlphaType.Opaque));
+        }
+
+        if (LoupixDeck.Services.LiveWallpaper.LiveDesktopCapture.TryCapture(
+                slot.LiveDesktopMonitor, _mainWidth, _mainHeight, slot.ScalingOption, _livePreview,
+                slot.LiveDesktopCropLeftPercent))
+            return _livePreview;
+
+        return BitmapHelper.GetOrBakeSlot(slot, _mainWidth, _mainHeight);
     }
 
     public Avalonia.Media.Imaging.Bitmap LeftPreview => _leftPreviewBuffer.Show(
@@ -562,6 +634,7 @@ public class TouchPageWallpaperSettingsViewModel : DialogViewModelBase<TouchButt
             ActiveSlot.VideoPath = path;
             ActiveSlot.VideoName = Path.GetFileName(path);
             ActiveSlot.AssetPath = null;
+            ActiveSlot.LiveDesktopMirror = false;
 
             // The slot may still carry an image-only fit (Tile, say). Leaving it would show an
             // empty combo and silently fall back to Stretch, so settle on Fit — the one choice
@@ -579,6 +652,7 @@ public class TouchPageWallpaperSettingsViewModel : DialogViewModelBase<TouchButt
             ActiveSlot.AssetPath = relative;
             ActiveSlot.VideoPath = null;
             ActiveSlot.VideoName = null;
+            ActiveSlot.LiveDesktopMirror = false;
         }
 
         NotifyActiveSettingsChanged();
@@ -593,6 +667,7 @@ public class TouchPageWallpaperSettingsViewModel : DialogViewModelBase<TouchButt
         ActiveSlot.AssetPath = null;
         ActiveSlot.VideoPath = null;
         ActiveSlot.VideoName = null;
+        ActiveSlot.LiveDesktopMirror = false;
         NotifyActiveSettingsChanged();
         RefreshPreviews();
     }

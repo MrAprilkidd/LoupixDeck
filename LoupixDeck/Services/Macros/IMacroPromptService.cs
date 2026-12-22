@@ -75,6 +75,12 @@ public sealed class MacroPromptService : IMacroPromptService
 
     private static async Task<string> ShowPrompt(MacroPromptRequest request, CancellationToken token)
     {
+        if (ForegroundAppGuard.IsFullscreenForeground())
+        {
+            Console.WriteLine("[Macro] Prompt skipped: a fullscreen window is in front.");
+            return null;
+        }
+
         var owner = WindowHelper.GetMainWindow();
         if (owner == null)
             return null;
@@ -168,7 +174,16 @@ public sealed class MacroPromptService : IMacroPromptService
         await using var registration = token.Register(() =>
             Dispatcher.UIThread.Post(() => { tcs.TrySetResult(null); window.Close(); }));
 
-        await window.ShowDialog(owner);
+        // ShowDialog on a hidden tray window would restore the main window and steal
+        // the foreground. An unowned Show keeps the editor in the tray.
+        if (owner.IsVisible)
+            await window.ShowDialog(owner);
+        else
+        {
+            window.Show();
+            await tcs.Task;
+        }
+
         return await tcs.Task;
     }
 

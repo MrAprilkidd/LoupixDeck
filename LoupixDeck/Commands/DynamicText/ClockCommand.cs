@@ -1,4 +1,5 @@
 using LoupixDeck.Commands.Base;
+using SkiaSharp;
 
 namespace LoupixDeck.Commands.DynamicText;
 
@@ -6,39 +7,37 @@ namespace LoupixDeck.Commands.DynamicText;
     parameterTemplate: "({Format})",
     parameterNames: ["Format"],
     parameterTypes: [typeof(string)])]
-public class ClockCommand : IDynamicTextProvider
+public class ClockCommand : IDynamicImageProvider
 {
     public TimeSpan UpdateInterval => TimeSpan.FromSeconds(1);
 
-    private const string DefaultFormat = "HH:mm:ss";
-    private static readonly HashSet<char> DateTimeFormatChars =
-        ['y', 'M', 'd', 'H', 'h', 'm', 's', 'f', 'F', 't', 'z', 'K', 'g'];
-
-    public string GetText(string[] parameters)
+    public bool Render(string[] parameters, SKCanvas canvas, int width, int height)
     {
-        var format = (parameters is { Length: > 0 } && !string.IsNullOrWhiteSpace(parameters[0])
-                      && ContainsDateTimeSpecifier(parameters[0]))
-            ? parameters[0]
-            : DefaultFormat;
-
-        try
-        {
-            return DateTime.Now.ToString(format);
-        }
-        catch (FormatException)
-        {
-            return DateTime.Now.ToString(DefaultFormat);
-        }
+        if (canvas == null || width <= 0 || height <= 0) return false;
+        ClockDateTile.Draw(canvas, width, height, DateTime.Now);
+        return true;
     }
 
-    private static bool ContainsDateTimeSpecifier(string format)
+    public Task Execute(string[] parameters) => Task.CompletedTask;
+}
+
+[Command(
+    HomeDeckClockDateCommand.CommandName,
+    "Clock and Date",
+    "Home Deck",
+    Icon = "\U000F0954",
+    Description = "Shows the time, month and day, and numeric date on one tile")]
+public sealed class HomeDeckClockDateCommand : IDynamicImageProvider
+{
+    public const string CommandName = "HomeDeck.ClockDate";
+
+    public TimeSpan UpdateInterval => TimeSpan.FromSeconds(1);
+
+    public bool Render(string[] parameters, SKCanvas canvas, int width, int height)
     {
-        foreach (var c in format)
-        {
-            if (DateTimeFormatChars.Contains(c))
-                return true;
-        }
-        return false;
+        if (canvas == null || width <= 0 || height <= 0) return false;
+        ClockDateTile.Draw(canvas, width, height, DateTime.Now);
+        return true;
     }
 
     public Task Execute(string[] parameters) => Task.CompletedTask;

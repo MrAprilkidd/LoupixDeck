@@ -368,14 +368,14 @@ public partial class MainWindow : Window
         _trayIcon = new TrayIcon
         {
             Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://LoupixDeck/Assets/logo.ico"))),
-            ToolTipText = "LoupixDeck",
+            ToolTipText = AppBranding.DisplayName,
             IsVisible = true,
             Menu = new NativeMenu()
         };
 
-        var showMenuItem = new NativeMenuItem("Show") { Command = ShowCommand };
+        var showMenuItem = new NativeMenuItem($"Show {AppBranding.DisplayName}") { Command = ShowCommand };
         var toggleMenuItem = new NativeMenuItem("Toggle device on/off") { Command = ToggleDeviceCommand };
-        var quitMenuItem = new NativeMenuItem("Quit") { Command = QuitCommand };
+        var quitMenuItem = new NativeMenuItem($"Quit {AppBranding.DisplayName}") { Command = QuitCommand };
 
         _trayIcon.Menu?.Items.Add(showMenuItem);
         _trayIcon.Menu?.Items.Add(toggleMenuItem);
@@ -442,11 +442,42 @@ public partial class MainWindow : Window
     /// Toggles between visible and tray-minimized. Used by the System.ToggleWindow
     /// command so an external trigger (button on the device, CLI) can bring the
     /// window back without going through the tray icon.
+    /// Device-triggered shows do not Activate(), so a press cannot steal the
+    /// foreground from a game. A fullscreen or borderless game in front skips the
+    /// show entirely.
     /// </summary>
     internal void ToggleVisibility()
     {
-        if (IsVisible) MinimizeToTray();
-        else ShowFromTray();
+        if (IsVisible)
+        {
+            MinimizeToTray();
+            return;
+        }
+
+        if (ForegroundAppGuard.IsFullscreenForeground())
+        {
+            Console.WriteLine($"[{AppBranding.DisplayName}] Toggle window skipped: a fullscreen window is in front.");
+            return;
+        }
+
+        ShowFromDevice();
+    }
+
+    /// <summary>
+    /// Shows the main window from a deck button or CLI without taking the foreground.
+    /// Tray clicks still go through <see cref="ShowFromTray"/>, which activates.
+    /// </summary>
+    internal void ShowFromDevice()
+    {
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            MacOsDock.Show();
+            _isMinimizedToTray = false;
+            ShowActivated = false;
+            Show();
+            WindowState = WindowState.Normal;
+            ShowActivated = true;
+        });
     }
 
     private bool _isQuitting;

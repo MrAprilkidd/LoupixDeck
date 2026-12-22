@@ -9,6 +9,17 @@ public interface IFolderProvider
 {
     string Title { get; }
 
+    /// <summary>
+    /// When true, the host draws a Home house on the reserved back slot instead of the Back arrow.
+    /// Tapping that slot still leaves the folder.
+    /// </summary>
+    bool UsesHomeExit => false;
+
+    /// <summary>
+    /// When false, the host leaves the bottom-left slot to this folder instead of drawing Back or Home.
+    /// </summary>
+    bool UsesHostBackSlot => true;
+
     IReadOnlyList<FolderEntry> BuildEntries();
 
     IReadOnlyDictionary<int, RotaryOverride> RotaryOverrides { get; }

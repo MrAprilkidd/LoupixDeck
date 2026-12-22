@@ -72,12 +72,46 @@ public partial class WallpaperSlot
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasVideo))]
+    [NotifyPropertyChangedFor(nameof(HasAnimatedBackground))]
     public partial string VideoPath { get; set; }
     partial void OnVideoPathChanged(string value)
     {
         VideoStill = null;
         RaiseChanged();
     }
+
+    /// <summary>
+    /// When true, the main slot mirrors the live Windows desktop wallpaper (Wallpaper Engine
+    /// or the WorkerW host) instead of a still or a clip. Off Windows the flag is stored and
+    /// ignored, so the still wallpaper keeps rendering.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLiveDesktop))]
+    [NotifyPropertyChangedFor(nameof(HasAnimatedBackground))]
+    public partial bool LiveDesktopMirror { get; set; }
+    partial void OnLiveDesktopMirrorChanged(bool value)
+    {
+        VideoStill = null;
+        RaiseChanged();
+    }
+
+    /// <summary>Capture rate for <see cref="LiveDesktopMirror"/>, clamped to 5–30. Default 15.</summary>
+    [ObservableProperty]
+    public partial int LiveDesktopFps { get; set; } = 15;
+    partial void OnLiveDesktopFpsChanged(int value) => RaiseChanged();
+
+    /// <summary>Monitor to capture. 0 is the primary display.</summary>
+    [ObservableProperty]
+    public partial int LiveDesktopMonitor { get; set; }
+    partial void OnLiveDesktopMonitorChanged(int value) => RaiseChanged();
+
+    /// <summary>
+    /// Optional manual left-edge trim, 0–40. Null means auto: icon-free Wallpaper Engine
+    /// capture is left uncropped, and a fallback capture trims just past the desktop icons.
+    /// </summary>
+    [ObservableProperty]
+    public partial int? LiveDesktopCropLeftPercent { get; set; }
+    partial void OnLiveDesktopCropLeftPercentChanged(int? value) => RaiseChanged();
 
     /// <summary>Display name of the chosen clip, for the settings UI.</summary>
     [ObservableProperty]
@@ -222,10 +256,18 @@ public partial class WallpaperSlot
     [JsonIgnore]
     public bool HasVideo => !string.IsNullOrWhiteSpace(VideoPath);
 
+    /// <summary>Whether this slot mirrors the live desktop wallpaper.</summary>
+    [JsonIgnore]
+    public bool HasLiveDesktop => LiveDesktopMirror;
+
+    /// <summary>Whether the slot plays a clip or a live desktop mirror behind the keys.</summary>
+    [JsonIgnore]
+    public bool HasAnimatedBackground => HasLiveDesktop || HasVideo;
+
     /// <summary>Whether the slot has neither content nor settings that differ from a new one.</summary>
     [JsonIgnore]
     public bool IsEmpty =>
-        !HasImage && !HasVideo && (Fill?.IsDefault ?? true) && VideoFps == 30 && Scaling == 100 && PositionX == 0 && PositionY == 0 &&
+        !HasImage && !HasVideo && !HasLiveDesktop && (Fill?.IsDefault ?? true) && VideoFps == 30 && Scaling == 100 && PositionX == 0 && PositionY == 0 &&
         ScalingOption == BitmapHelper.ScalingOption.Fit && !Mirror && Opacity == 0;
 
     /// <summary>
@@ -250,6 +292,10 @@ public partial class WallpaperSlot
         VideoPath = VideoPath,
         VideoName = VideoName,
         VideoFps = VideoFps,
+        LiveDesktopMirror = LiveDesktopMirror,
+        LiveDesktopFps = LiveDesktopFps,
+        LiveDesktopMonitor = LiveDesktopMonitor,
+        LiveDesktopCropLeftPercent = LiveDesktopCropLeftPercent,
         Scaling = Scaling,
         PositionX = PositionX,
         PositionY = PositionY,
@@ -267,6 +313,10 @@ public partial class WallpaperSlot
         VideoPath = other.VideoPath;
         VideoName = other.VideoName;
         VideoFps = other.VideoFps;
+        LiveDesktopMirror = other.LiveDesktopMirror;
+        LiveDesktopFps = other.LiveDesktopFps;
+        LiveDesktopMonitor = other.LiveDesktopMonitor;
+        LiveDesktopCropLeftPercent = other.LiveDesktopCropLeftPercent;
         Scaling = other.Scaling;
         PositionX = other.PositionX;
         PositionY = other.PositionY;
@@ -283,6 +333,10 @@ public partial class WallpaperSlot
         VideoPath = null;
         VideoName = null;
         VideoFps = 30;
+        LiveDesktopMirror = false;
+        LiveDesktopFps = 15;
+        LiveDesktopMonitor = 0;
+        LiveDesktopCropLeftPercent = null;
         Scaling = 100;
         PositionX = 0;
         PositionY = 0;

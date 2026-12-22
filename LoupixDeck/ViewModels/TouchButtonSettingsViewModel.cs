@@ -1959,6 +1959,28 @@ public partial class TouchButtonSettingsViewModel : DialogViewModelBase<TouchBut
         }
     }
 
+    public bool IconScrim
+    {
+        get => ButtonData?.IconScrim ?? false;
+        set
+        {
+            if (ButtonData == null || ButtonData.IconScrim == value) return;
+            ButtonData.IconScrim = value;
+            OnPropertyChanged(nameof(IconScrim));
+        }
+    }
+
+    public bool TileOutline
+    {
+        get => ButtonData?.TileOutline ?? false;
+        set
+        {
+            if (ButtonData == null || ButtonData.TileOutline == value) return;
+            ButtonData.TileOutline = value;
+            OnPropertyChanged(nameof(TileOutline));
+        }
+    }
+
     /// <summary>
     /// The state currently being edited. Selecting a state makes it the button's active state so
     /// the existing preview/layers/command machinery edits it in place (the device follows live).

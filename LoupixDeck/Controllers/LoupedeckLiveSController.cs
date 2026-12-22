@@ -11,6 +11,7 @@ using LoupixDeck.PluginSdk;
 using LoupixDeck.Registry;
 using LoupixDeck.Services;
 using LoupixDeck.Services.FolderNavigation;
+using LoupixDeck.Services.HomeDeckSettings;
 using LoupixDeck.Services.Macros;
 using LoupixDeck.Services.Plugins;
 using LoupixDeck.Utils;
@@ -170,6 +171,9 @@ public partial class LoupedeckLiveSController(
     // call. Distinguishes "just entered folder mode" (blank the strips once) from "moved
     // between entries within an already-open folder" (repaint the grid only).
     private volatile bool _folderModeWasActive;
+
+    private readonly ScreenButtonWake _screenButtonWake = new();
+    private CancellationTokenSource _screenButtonFadeCts;
 
     // Depth counter, >0 for the duration of any in-flight ApplyActiveWorkspace call(s).
     // StopDisplayTakeoversAsync (called from inside it) closes an open folder via ExitAll,
@@ -1260,6 +1264,8 @@ public partial class LoupedeckLiveSController(
         WatchFnProfile();
 
         deviceService.Device.DitherFramebuffer = config.DitheringEnabled;
+        BitmapHelper.SetScreenButtonOpacity(config.EffectiveScreenButtonsBrightness);
+        StartScreenButtonFade();
         await TryDeviceIo("setting the brightness",
             () => deviceService.Device.SetBrightness(EffectiveBrightness));
 
@@ -1271,6 +1277,9 @@ public partial class LoupedeckLiveSController(
         // others. See the bottom-left-button-always-green investigation.
         await TryDeviceIo("re-applying the LED colours", ReapplySimpleButtonColors);
 
+        // Older Live configs can lack slots 12/13; the desktop preview binds those indices.
+        pageManager.EnsureSideStripSlots(config.CurrentTouchButtonPage);
+
         // Paint the initial segmented rotary labels onto the side strips (Razer).
         await TryDeviceIo("drawing the side strips", () => RedrawSideStrips());
 
@@ -1278,6 +1287,18 @@ public partial class LoupedeckLiveSController(
         InitDialLabels();
         UpdateRemotePages();
         StartTapLookPoll();
+
+        // Re-apply persisted mixer dial links so Bank 1/2 survive a restart.
+        try
+        {
+            var mixer = serviceProvider.GetService(typeof(Services.HomeDeckMixer.HomeDeckMixerService))
+                as Services.HomeDeckMixer.HomeDeckMixerService;
+            mixer?.ApplyActiveBank();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[HomeDeck.Mixer] startup apply failed: {ex.Message}");
+        }
 
         // Save the initial configuration.
         SaveConfig();
@@ -1514,10 +1535,27 @@ public partial class LoupedeckLiveSController(
         if (folderNav.IsActive)
         {
             long probe = Services.Diagnostics.FolderRedrawProbe.Begin();
-            SkiaSharp.SKBitmap folderStrip = RenderFolderStrip(side);
+            bool live = wallpaperAnimation.CarriesStrips;
+            SkiaSharp.SKBitmap folderStrip = RenderFolderStrip(side, drawBackground: !live);
             Services.Diagnostics.FolderRedrawProbe.End("  strip render", probe);
 
             probe = Services.Diagnostics.FolderRedrawProbe.Begin();
+            if (live)
+            {
+                var mirror = folderStrip == null
+                    ? null
+                    : BitmapHelper.ComposeStripOverBackground(folderStrip, config, side, StripWidth, StripHeight,
+                        SkiaSharp.SKColors.Black);
+                if (wallpaperAnimation.TryRedirectStripRedraw(side, folderStrip))
+                {
+                    mirror?.Dispose();
+                    Services.Diagnostics.FolderRedrawProbe.End("  strip send", probe);
+                    return;
+                }
+
+                folderStrip = mirror;
+            }
+
             await PushStrip(side, folderStrip);
             Services.Diagnostics.FolderRedrawProbe.End("  strip send", probe);
             return;
@@ -1530,6 +1568,7 @@ public partial class LoupedeckLiveSController(
             ? LoupedeckDevice.Device.RazerStreamControllerDevice.LeftSideIndex
             : LoupedeckDevice.Device.RazerStreamControllerDevice.RightSideIndex;
 
+        pageManager.EnsureSideStripSlots(config.CurrentTouchButtonPage);
         var slotButton = config.CurrentTouchButtonPage?.TouchButtons?.FindByIndex(slotIndex);
 
         // A playing video wallpaper rewrites the whole panel every frame, strips included, so a
@@ -1561,7 +1600,15 @@ public partial class LoupedeckLiveSController(
         // push below and held by the UI binding.
         slotButton?.RenderedImage = strip;
 
-        await device.DrawTouchSlot(slotIndex, strip);
+        try
+        {
+            await device.DrawTouchSlot(slotIndex, strip);
+        }
+        catch (Exception ex)
+        {
+            // The desktop preview already has the strip; a disconnected device must not blank it.
+            Console.WriteLine($"Side-strip device push failed ({side}): {ex.Message}");
+        }
     }
 
     /// <summary>
@@ -2234,9 +2281,23 @@ public partial class LoupedeckLiveSController(
 
         using var _routerScope = router.Enter(serviceProvider);
 
+        // A mixer dial hold has to see the release even when a screensaver or a
+        // full-display takeover would otherwise consume the event.
+        if (folderNav.IsActive && e.EventType == Constants.ButtonEventType.BUTTON_UP &&
+            TryGetRotaryIndex(e.ButtonId, out var releasedRotary) &&
+            folderNav.CurrentProvider?.RotaryOverrides is { } releaseOverrides &&
+            releaseOverrides.TryGetValue(releasedRotary, out var releaseOverride) &&
+            releaseOverride.OnRelease != null)
+        {
+            releaseOverride.OnRelease().GetAwaiter().GetResult();
+            return;
+        }
+
         // Any hardware input resets the screensaver idle timer; when it stops a running
         // screensaver, that input was a "wake" gesture — consume it (no normal action).
         if (screensaver.NotifyActivity()) return;
+
+        WakeScreenButtons();
 
         if (e.EventType != Constants.ButtonEventType.BUTTON_DOWN)
             return;
@@ -2275,16 +2336,30 @@ public partial class LoupedeckLiveSController(
             }
         }
 
+        // The far-left bottom circle button always returns Home, even while Mixer,
+        // Settings, or another folder is open.
+        if (e.ButtonId == Constants.ButtonType.BUTTON0 &&
+            deviceService.Device is LoupedeckDevice.Device.LoupedeckLiveDevice)
+        {
+            DispatchWithPress(e.ButtonId, () => commandService.ExecuteCommand(
+                LoupixDeck.Commands.HomeDeckGoHomeCommand.CommandName, ButtonTargets.SimpleButton));
+            return;
+        }
+
         if (folderNav.IsActive)
         {
             // Side buttons are disabled in folder mode. Knob presses can still be
-            // overridden by the active folder provider.
+            // overridden by the active folder provider. Release is forwarded too so a
+            // mixer dial can tell a quick press from a hold-to-unbind.
             if (TryGetRotaryIndex(e.ButtonId, out var rotaryIndex) &&
                 folderNav.CurrentProvider?.RotaryOverrides is { } overrides &&
-                overrides.TryGetValue(rotaryIndex, out var ov) &&
-                ov.OnPress != null)
+                overrides.TryGetValue(rotaryIndex, out var ov))
             {
-                ov.OnPress().GetAwaiter().GetResult();
+                Func<Task> action = e.EventType == Constants.ButtonEventType.BUTTON_UP
+                    ? ov.OnRelease
+                    : ov.OnPress;
+                if (action != null)
+                    action().GetAwaiter().GetResult();
             }
             return;
         }
@@ -2482,7 +2557,7 @@ public partial class LoupedeckLiveSController(
             try
             {
                 if (!CommandBinding.IsNullOrEmpty(wrapped))
-                    await commandService.ExecuteCommand(wrapped, ButtonTargets.TouchButton, null,
+                    await commandService.ExecuteCommand(wrapped, ButtonTargets.TouchButton, button.Index,
                         buttonKey: button.RuntimeKey);
             }
             catch (Exception ex)
@@ -2596,6 +2671,8 @@ public partial class LoupedeckLiveSController(
         // Any hardware input resets the screensaver idle timer; when it stops a running
         // screensaver, that input was a "wake" gesture — consume it (no normal action).
         if (screensaver.NotifyActivity()) return;
+
+        WakeScreenButtons();
 
         // Haptic feedback is driven by the software Vibrate() pulse (per-button override
         // or the global pattern). Silence any active pulse on release the same way.
@@ -2815,6 +2892,38 @@ public partial class LoupedeckLiveSController(
         }
     }
 
+    public void FlashTouchStatus(int index, bool success)
+    {
+        _ = FlashTouchStatusAsync(index, success);
+    }
+
+    private async Task FlashTouchStatusAsync(int index, bool success)
+    {
+        try
+        {
+            LoupedeckDevice.Device.LoupedeckDevice device = deviceService.Device;
+            TouchButton button = config.CurrentTouchButtonPage?.TouchButtons?.FindByIndex(index);
+            if (device == null || button == null)
+                return;
+
+            button.StatusFlash = success ? TouchStatusFlash.Success : TouchStatusFlash.Failure;
+            button.Refresh();
+            await device.DrawTouchButton(button, config, refresh: true);
+            await Task.Delay(280);
+
+            if (!ReferenceEquals(config.CurrentTouchButtonPage?.TouchButtons?.FindByIndex(index), button))
+                return;
+
+            button.StatusFlash = TouchStatusFlash.None;
+            button.Refresh();
+            await device.DrawTouchButton(button, config, refresh: true);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Status flash failed: {ex.Message}");
+        }
+    }
+
     /// <summary>
     /// Ends the press look of the held key (issue #627) and redraws it at full size. A key that
     /// left the slot while held, or one an overlay now covers, is not drawn: the new content is
@@ -2842,7 +2951,8 @@ public partial class LoupedeckLiveSController(
     {
         if (slotIndex < 0) return;
 
-        if (slotIndex == folderNav.Grid.BackSlotIndex)
+        if (slotIndex == folderNav.Grid.BackSlotIndex &&
+            folderNav.CurrentProvider?.UsesHostBackSlot != false)
         {
             folderNav.NavigateBack().GetAwaiter().GetResult();
             return;
@@ -2873,6 +2983,8 @@ public partial class LoupedeckLiveSController(
         // Any hardware input resets the screensaver idle timer; when it stops a running
         // screensaver, that input was a "wake" gesture — consume it (no normal action).
         if (screensaver.NotifyActivity()) return;
+
+        WakeScreenButtons();
 
         if (StopFullDisplayOnInput()) return;
 
@@ -3512,39 +3624,51 @@ public partial class LoupedeckLiveSController(
                 SkiaSharp.SKBitmap[] tiles = new SkiaSharp.SKBitmap[grid.GridSlots];
                 long probeTotal = Services.Diagnostics.FolderRedrawProbe.Begin();
                 long probe = probeTotal;
+                bool liveWallpaper = wallpaperAnimation.CarriesStrips;
+                bool handedOff = false;
                 try
                 {
                     for (int slot = 0; slot < grid.GridSlots; slot++)
                     {
                         // The page's own keys sample the wallpaper at this rectangle, so the folder does too.
                         SkiaSharp.SKRectI wallpaperKey = device.GetWallpaperKeyRect(slot);
+                        bool drawBackground = !liveWallpaper;
 
-                        if (slot == grid.BackSlotIndex)
+                        if (slot == grid.BackSlotIndex && folderNav.CurrentProvider?.UsesHostBackSlot != false)
                         {
-                            tiles[slot] = BitmapHelper.RenderFolderBackButton(config, slot, keySize, keySize,
-                                grid.Columns, wallpaperKey);
+                            tiles[slot] = folderNav.CurrentProvider?.UsesHomeExit == true
+                                ? BitmapHelper.RenderFolderHomeButton(config, slot, keySize, keySize,
+                                    grid.Columns, wallpaperKey, drawBackground)
+                                : BitmapHelper.RenderFolderBackButton(config, slot, keySize, keySize,
+                                    grid.Columns, wallpaperKey, drawBackground);
                         }
                         else if (entries.TryGetValue(slot, out var entry))
                         {
                             tiles[slot] = BitmapHelper.RenderFolderEntry(entry, config, slot, keySize, keySize,
-                                grid.Columns, wallpaperKey);
+                                grid.Columns, wallpaperKey, drawBackground);
                         }
                         else
                         {
                             tiles[slot] = BitmapHelper.RenderEmptyFolderSlot(config, slot, keySize, keySize,
-                                grid.Columns, wallpaperKey);
+                                grid.Columns, wallpaperKey, drawBackground);
                         }
                     }
 
                     Services.Diagnostics.FolderRedrawProbe.End("render tiles", probe);
 
                     probe = Services.Diagnostics.FolderRedrawProbe.Begin();
-                    await DrawFolderGrid(device, tiles, folderNav.CurrentProvider);
+                    if (liveWallpaper && wallpaperAnimation.TryRedirectFolderRedraw(tiles))
+                        handedOff = true;
+                    else
+                        await DrawFolderGrid(device, tiles, folderNav.CurrentProvider);
                     Services.Diagnostics.FolderRedrawProbe.End("grid hash+send", probe);
                 }
                 finally
                 {
-                    foreach (SkiaSharp.SKBitmap tile in tiles) tile?.Dispose();
+                    if (!handedOff)
+                    {
+                        foreach (SkiaSharp.SKBitmap tile in tiles) tile?.Dispose();
+                    }
                 }
 
                 // A folder change (opened, sub-folder, back) swaps the strip sessions; any other
@@ -3578,6 +3702,7 @@ public partial class LoupedeckLiveSController(
                 // Folder mode left — restore the configured page.
                 // One region write: it also clears the folder tiles from the gaps of a grid
                 // whose keys do not cover it completely.
+                wallpaperAnimation.ClearFolderOverlay();
                 if (!wallpaperAnimation.TryRedirectPageRedraw())
                     await device.DrawTouchGridRegion(config.CurrentTouchButtonPage.TouchButtons, config);
 
@@ -3750,7 +3875,7 @@ public partial class LoupedeckLiveSController(
     /// draw one by one (<see cref="ISegmentStripSession"/>) and which otherwise show the dial's
     /// override label and value. A folder that offers none of this keeps the black strip it always had.
     /// </summary>
-    private SkiaSharp.SKBitmap RenderFolderStrip(RotarySide side)
+    private SkiaSharp.SKBitmap RenderFolderStrip(RotarySide side, bool drawBackground = true)
     {
         var idx = SideIndex(side);
         var overrides = FolderStripOverrides(side);
@@ -3769,7 +3894,10 @@ public partial class LoupedeckLiveSController(
                 using var recording = new RecordedRender(StripWidth, StripHeight);
                 lock (SkiaRenderGate.Sync)
                 {
-                    BitmapHelper.DrawPluginStripBackground(recording.Canvas, config, side, StripWidth, StripHeight);
+                    if (drawBackground)
+                        BitmapHelper.DrawPluginStripBackground(recording.Canvas, config, side, StripWidth, StripHeight);
+                    else
+                        recording.Canvas.Clear(SkiaSharp.SKColors.Transparent);
 
                     var rc = new SkiaRenderCanvas(recording.Canvas, StripWidth, StripHeight);
                     if (session.RenderStrip(rc))
@@ -3789,14 +3917,13 @@ public partial class LoupedeckLiveSController(
         var segments = session as ISegmentStripSession;
         if (segments == null && labels.All(string.IsNullOrWhiteSpace) && values.All(v => !v.HasValue))
         {
-            var blank = new SkiaSharp.SKBitmap(StripWidth, StripHeight);
-            using (var canvas = new SkiaSharp.SKCanvas(blank))
-                canvas.Clear(SkiaSharp.SKColors.Black);
-            return blank;
+            return BitmapHelper.RenderRotaryStrip(overrides.Length, i => labels[i], config, StripWidth, StripHeight,
+                side, drawBackground: drawBackground);
         }
 
         return BitmapHelper.RenderRotaryStrip(overrides.Length, i => labels[i], config, StripWidth, StripHeight,
-            side, segments == null ? null : (i, rc) => segments.RenderSegment(i, rc), i => values[i]);
+            side, segments == null ? null : (i, rc) => segments.RenderSegment(i, rc), i => values[i],
+            drawBackground);
     }
 
     private void OnTouchLayoutChanged()
@@ -4546,6 +4673,63 @@ public partial class LoupedeckLiveSController(
         return _brightnessCts.Token;
     }
 
+    private void WakeScreenButtons()
+    {
+        int dim = config.EffectiveScreenButtonsBrightness;
+        if (dim >= 100 && _screenButtonWake.Displayed >= 100) return;
+        _screenButtonWake.NoteInteraction(dim, Environment.TickCount64);
+        BitmapHelper.SetScreenButtonOpacity(_screenButtonWake.Displayed);
+        StartScreenButtonFade();
+    }
+
+    private void StartScreenButtonFade()
+    {
+        _screenButtonFadeCts?.Cancel();
+        _screenButtonFadeCts = new CancellationTokenSource();
+        CancellationToken token = _screenButtonFadeCts.Token;
+        _ = FadeScreenButtonsAsync(token);
+    }
+
+    private async Task FadeScreenButtonsAsync(CancellationToken token)
+    {
+        try
+        {
+            while (!token.IsCancellationRequested)
+            {
+                bool changed = _screenButtonWake.Tick(config.EffectiveScreenButtonsBrightness, Environment.TickCount64);
+                if (changed)
+                {
+                    BitmapHelper.SetScreenButtonOpacity(_screenButtonWake.Displayed);
+                    InvalidateRenderedTouchButtons();
+                    if (folderNav.IsActive)
+                        OnFolderStateChanged();
+                    else
+                        await RedrawCurrentTouchPage();
+                }
+
+                if (_screenButtonWake.Displayed == config.EffectiveScreenButtonsBrightness ||
+                    _screenButtonWake.Displayed == 100)
+                {
+                    // Keep ticking slowly while awake so the idle fade can start later.
+                    await Task.Delay(_screenButtonWake.Displayed == 100 &&
+                                     config.EffectiveScreenButtonsBrightness < 100
+                        ? 250
+                        : 1000, token);
+                    if (_screenButtonWake.Displayed != 100 ||
+                        config.EffectiveScreenButtonsBrightness >= 100)
+                        return;
+                    continue;
+                }
+
+                await Task.Delay(33, token);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // A newer fade replaced this one.
+        }
+    }
+
     private async void ConfigOnPropertyChanged(object sender, PropertyChangedEventArgs e)
     {
         try
@@ -4557,6 +4741,29 @@ public partial class LoupedeckLiveSController(
                     // async void: an unhandled transport failure here would tear the process down.
                     await TryDeviceIo("setting the brightness",
                         () => deviceService.Device.SetBrightness(EffectiveBrightness));
+                    break;
+
+                case nameof(LoupedeckConfig.ButtonsBrightness):
+                case nameof(LoupedeckConfig.BottomButtonsBrightness):
+                    await TryDeviceIo("setting the bottom button brightness", ReapplySimpleButtonColors);
+                    if (e.PropertyName == nameof(LoupedeckConfig.ButtonsBrightness) &&
+                        config.ScreenButtonsBrightness == null)
+                    {
+                        BitmapHelper.SetScreenButtonOpacity(config.EffectiveScreenButtonsBrightness);
+                        InvalidateRenderedTouchButtons();
+                        if (folderNav.IsActive) OnFolderStateChanged();
+                        else await RedrawCurrentTouchPage();
+                    }
+                    break;
+
+                case nameof(LoupedeckConfig.ScreenButtonsBrightness):
+                    _screenButtonWake.PreviewDimLevel(config.EffectiveScreenButtonsBrightness, Environment.TickCount64);
+                    BitmapHelper.SetScreenButtonOpacity(_screenButtonWake.Displayed);
+                    InvalidateRenderedTouchButtons();
+                    if (folderNav.IsActive)
+                        OnFolderStateChanged();
+                    else
+                        await RedrawCurrentTouchPage();
                     break;
 
                 case nameof(LoupedeckConfig.CurrentTouchPageIndex):

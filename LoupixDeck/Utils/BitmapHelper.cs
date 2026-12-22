@@ -1347,8 +1347,23 @@ public static class BitmapHelper
         if ((current?.HasOwnBackground() ?? false) ||
             !(config?.InheritWallpaperFromPreviousPage ?? false)) return current;
 
-        return TouchButtonPage.FindWallpaperSource(config.TouchButtonPages, config.CurrentTouchPageIndex) ?? current;
+        TouchButtonPage inherited = TouchButtonPage.FindWallpaperSource(config.TouchButtonPages, config.CurrentTouchPageIndex);
+        if (inherited != null)
+            return inherited;
+
+        if (config.ActiveProfile?.DefaultWallpaper is { } profileSlot &&
+            (profileSlot.HasImage || profileSlot.HasVideo || profileSlot.HasFill || profileSlot.HasLiveDesktop))
+        {
+            ProfileWallpaperPage.MainWallpaper = profileSlot;
+            return ProfileWallpaperPage;
+        }
+
+        return current;
     }
+
+    // Runtime-only page that carries the active profile's default wallpaper without
+    // writing it onto a real page.
+    private static readonly TouchButtonPage ProfileWallpaperPage = new(1);
 
     /// <summary>
     /// Stands for a wallpaper the device draws by itself (<see cref="LoupedeckConfig.WallpaperIsLayer"/>):
@@ -1373,7 +1388,7 @@ public static class BitmapHelper
         // A clip's last frame wins over the slot's still image, the same way the clip itself does.
         // Falls through to the still image when the clip has not played on this panel yet.
         WallpaperSlot slot = page.MainWallpaper;
-        if (slot is { HasVideo: true, VideoStill: { } still } && still.Width == width && still.Height == height)
+        if (slot is { HasAnimatedBackground: true, VideoStill: { } still } && still.Width == width && still.Height == height)
             return (still, slot.Opacity);
 
         var baked = GetOrBakeSlot(slot, width, height);
@@ -1411,6 +1426,7 @@ public static class BitmapHelper
         // Determine which wallpaper to use: current page's or fallback to first page's.
         // ResolveWallpaper bakes the 480×270 bitmap from the page's asset on demand.
         var (wallpaperToUse, opacityToUse) = ResolveWallpaper(config);
+        ApplyTileOutlineSetting(config);
 
         // All SkiaSharp drawing happens under the shared render gate so it can never
         // overlap another render/convert running on a different thread (see
@@ -1707,13 +1723,75 @@ public static class BitmapHelper
             DrawTouchButtonBackground(canvas, touchButton, wallpaper, wallpaperOpacity,
                 wallpaperSource, width, height);
 
+            int brightness = BeginButtonBrightness(canvas, width, height);
+            if (touchButton.IconScrim)
+                DrawIconScrim(canvas, width, height);
+
             DrawLayers(canvas, touchButton.Layers, width, height, valueContext, inset);
+            DrawStatusFlash(canvas, touchButton, width, height);
             if (showFolderBadge) DrawFolderBadgeIfLinked(canvas, touchButton, width, height);
+            EndButtonBrightness(canvas, brightness);
         }
+
+        if (touchButton.TileOutline || ShowsTileOutlines)
+            DrawTileOutline(canvas, width, height);
+    }
+
+    /// <summary>Workspace-wide tile frames, set by the renderer from the active workspace.</summary>
+    public static bool ShowsTileOutlines { get; set; }
+
+    private static void DrawTileOutline(SKCanvas canvas, int width, int height)
+    {
+        float inset = Math.Max(2f, Math.Min(width, height) * 0.035f);
+        using var outer = new SKPaint
+        {
+            Color = new SKColor(0, 0, 0, 220),
+            Style = SKPaintStyle.Stroke,
+            StrokeWidth = Math.Max(3f, Math.Min(width, height) * 0.045f),
+            IsAntialias = true
+        };
+        using var inner = new SKPaint
+        {
+            Color = new SKColor(255, 255, 255, 230),
+            Style = SKPaintStyle.Stroke,
+            StrokeWidth = Math.Max(1.5f, Math.Min(width, height) * 0.022f),
+            IsAntialias = true
+        };
+        var rect = new SKRect(inset, inset, width - inset, height - inset);
+        canvas.DrawRoundRect(rect, 8, 8, outer);
+        canvas.DrawRoundRect(rect, 8, 8, inner);
     }
 
     /// <summary>Whether the active workspace shows the folder badge on keys that open a custom folder.</summary>
     public static bool ShowsFolderBadges(LoupedeckConfig config) => config?.ActiveWorkspace?.ShowFolderBadges ?? true;
+
+    /// <summary>Applies the active workspace's tile-outline setting for the next key renders.</summary>
+    public static void ApplyTileOutlineSetting(LoupedeckConfig config) =>
+        ShowsTileOutlines = config?.ActiveWorkspace?.TileOutlines ?? false;
+
+    /// <summary>Current touchscreen overlay opacity, 0–100. Wallpaper is drawn before this alpha.</summary>
+    public static int ButtonsBrightness { get; private set; } = 100;
+
+    /// <summary>Reads the live screen-button opacity for the next key renders.</summary>
+    public static void ApplyButtonBrightness(LoupedeckConfig config) =>
+        ButtonsBrightness = Math.Clamp(config?.EffectiveScreenButtonsBrightness ?? 100, 0, 100);
+
+    /// <summary>Sets the opacity actually drawn, including wake and fade.</summary>
+    public static void SetScreenButtonOpacity(int opacity) =>
+        ButtonsBrightness = Math.Clamp(opacity, 0, 100);
+
+    private static int BeginButtonBrightness(SKCanvas canvas, int width, int height)
+    {
+        if (ButtonsBrightness >= 100) return 0;
+        byte alpha = (byte)Math.Clamp(ButtonsBrightness * 255 / 100, 0, 255);
+        using var paint = new SKPaint { Color = new SKColor(255, 255, 255, alpha) };
+        return canvas.SaveLayer(new SKRect(0, 0, width, height), paint);
+    }
+
+    private static void EndButtonBrightness(SKCanvas canvas, int restore)
+    {
+        if (restore != 0) canvas.RestoreToCount(restore);
+    }
 
     /// <summary>
     /// Sampling for a wallpaper cutout: the device draws it 1:1, where the default is exact; a
@@ -1794,6 +1872,29 @@ public static class BitmapHelper
         }
     }
 
+    private static void DrawIconScrim(SKCanvas canvas, int width, int height)
+    {
+        float inset = Math.Max(3f, Math.Min(width, height) * 0.06f);
+        using var paint = new SKPaint
+        {
+            Color = new SKColor(0, 0, 0, 140),
+            IsAntialias = true
+        };
+        canvas.DrawRoundRect(new SKRect(inset, inset, width - inset, height - inset), 8, 8, paint);
+    }
+
+    private static void DrawStatusFlash(SKCanvas canvas, TouchButton touchButton, int width, int height)
+    {
+        if (touchButton.StatusFlash == TouchStatusFlash.None)
+            return;
+
+        SKColor color = touchButton.StatusFlash == TouchStatusFlash.Success
+            ? new SKColor(40, 180, 90, 110)
+            : new SKColor(200, 50, 50, 120);
+        using var paint = new SKPaint { Color = color };
+        canvas.DrawRect(new SKRect(0, 0, width, height), paint);
+    }
+
     /// <summary>
     /// Background of a custom folder's Back tile (issue #249): the key's wallpaper cutout darkened
     /// like the plugin menu Back tile, or black without a wallpaper. Under the render gate.
@@ -1808,18 +1909,25 @@ public static class BitmapHelper
         }
 
         canvas.Clear(SKColors.Black);
-        if (wallpaper == null || wallpaperSource is not { } source) return;
-
-        var destRect = new SKRect(0, 0, width, height);
-        canvas.DrawBitmap(wallpaper, new SKRect(source.Left, source.Top, source.Right, source.Bottom), destRect,
-            WallpaperSampling(canvas), paint: null);
+        if (wallpaper != null && wallpaperSource is { } source)
+        {
+            var destRect = new SKRect(0, 0, width, height);
+            canvas.DrawBitmap(wallpaper, new SKRect(source.Left, source.Top, source.Right, source.Bottom), destRect,
+                WallpaperSampling(canvas), paint: null);
+        }
 
         using var paint = new SKPaint();
         paint.Color = new SKColor(0, 0, 0, FolderBackTileDim);
-        canvas.DrawRect(destRect, paint);
+        canvas.DrawRect(new SKRect(0, 0, width, height), paint);
+
+        // Dark disc behind the arrow so it stays obvious over a moving wallpaper.
+        using var disc = new SKPaint { Color = new SKColor(0, 0, 0, 210), IsAntialias = true };
+        float radius = Math.Min(width, height) * 0.38f;
+        canvas.DrawCircle(width / 2f, height / 2f, radius, disc);
+        DrawTileOutline(canvas, width, height);
     }
 
-    private const byte FolderBackTileDim = 160;
+    private const byte FolderBackTileDim = 210;
 
     /// <summary>
     /// Dims a key bound to a command of a plugin that reported itself unavailable (see
@@ -1965,6 +2073,7 @@ public static class BitmapHelper
             var bitmap = new SKBitmap(width, height);
             using var canvas = new SKCanvas(bitmap);
             canvas.Clear(SKColors.Transparent);
+            int brightness = BeginButtonBrightness(canvas, width, height);
             if (touchButton.IsFolderNavTile)
             {
                 DrawFolderNavChevron(canvas, touchButton.FolderNavTile, width, height);
@@ -1974,6 +2083,7 @@ public static class BitmapHelper
                 DrawLayers(canvas, touchButton.Layers, width, height, touchButton.ValueContext, inset);
                 if (showFolderBadge) DrawFolderBadgeIfLinked(canvas, touchButton, width, height);
             }
+            EndButtonBrightness(canvas, brightness);
             return bitmap;
         }
     }
@@ -2457,6 +2567,9 @@ public static class BitmapHelper
             maxTextWidth = width;
         }
 
+        SKRect content = TileIconLayout.ContentRect(width, height, layers);
+        bool caption = TileIconLayout.HasCaption(layers);
+
         foreach (var layer in layers)
         {
             if (layer == null || !layer.Visible) continue;
@@ -2464,13 +2577,13 @@ public static class BitmapHelper
             switch (layer)
             {
                 case ImageLayer image:
-                    DrawImageLayer(canvas, image, width, height, fitWidth);
+                    DrawImageLayer(canvas, image, width, height, fitWidth, caption && !image.IsBackground ? content : null);
                     break;
                 case TextLayer text:
                     DrawTextLayer(canvas, text, width, height, dial, maxTextWidth);
                     break;
                 case SymbolLayer symbol:
-                    DrawSymbolLayer(canvas, symbol, width, height, fitWidth);
+                    DrawSymbolLayer(canvas, symbol, width, height, fitWidth, caption ? content : null);
                     break;
                 case PluginLayer plugin:
                     DrawPluginLayer(canvas, plugin, width, height, fitWidth);
@@ -2484,7 +2597,8 @@ public static class BitmapHelper
         canvas.RestoreToCount(saved);
     }
 
-    private static void DrawImageLayer(SKCanvas canvas, ImageLayer layer, int width, int height, int fitWidth = 0)
+    private static void DrawImageLayer(SKCanvas canvas, ImageLayer layer, int width, int height, int fitWidth = 0,
+        SKRect? content = null)
     {
         var bmp = layer.CachedImage;
         if (bmp == null && !string.IsNullOrEmpty(layer.AssetRelativePath) && AssetResolver != null)
@@ -2505,6 +2619,9 @@ public static class BitmapHelper
             : new SKRect(0, 0, source.Width, source.Height);
 
         SKRect dst = FittedLayerRect(layer, srcRect.Width, srcRect.Height, width, height, fitWidth);
+        dst = TileIconLayout.Destination(srcRect.Width, srcRect.Height, dst, layer.Fit);
+        if (content is { } area)
+            dst = TileIconLayout.FitIntoContent(dst, area, width, height);
 
         canvas.Save();
         canvas.ClipRect(new SKRect(0, 0, width, height));
@@ -2530,6 +2647,9 @@ public static class BitmapHelper
         var shrink = ShrinkToSurface(dstW, width, fitWidth);
         dstW *= shrink;
         dstH *= shrink;
+        float pad = Math.Max(0, layer.Padding);
+        dstW = Math.Max(1, dstW - pad * 2);
+        dstH = Math.Max(1, dstH - pad * 2);
         var drawX = ((width - dstW) / 2f) + layer.PositionX;
         var drawY = ((height - dstH) / 2f) + layer.PositionY;
         return new SKRect(drawX, drawY, drawX + dstW, drawY + dstH);
@@ -2729,6 +2849,9 @@ public static class BitmapHelper
         var shrink = ShrinkToSurface(dstW, deviceW, fitWidth);
         dstW *= shrink;
         dstH *= shrink;
+        float pad = Math.Max(0, layer.Padding);
+        dstW = Math.Max(1, dstW - pad * 2);
+        dstH = Math.Max(1, dstH - pad * 2);
         var cx = (deviceW / 2f) + layer.PositionX;
         var cy = (deviceH / 2f) + layer.PositionY;
         return new SKRect(cx - (dstW / 2f), cy - (dstH / 2f), cx + (dstW / 2f), cy + (dstH / 2f));
@@ -2814,9 +2937,12 @@ public static class BitmapHelper
     /// geometry matches <see cref="GetLayerDeviceRect"/>. Falls back to the dashed
     /// placeholder when the symbol id is unknown or the font/glyph is missing.
     /// </summary>
-    private static void DrawSymbolLayer(SKCanvas canvas, SymbolLayer layer, int width, int height, int fitWidth = 0)
+    private static void DrawSymbolLayer(SKCanvas canvas, SymbolLayer layer, int width, int height, int fitWidth = 0,
+        SKRect? content = null)
     {
         var rect = CenteredSquareRect(layer, width, height, fitWidth);
+        if (content is { } area)
+            rect = TileIconLayout.FitIntoContent(rect, area, width, height);
 
         if (layer.IsImageIcon)
         {
@@ -2826,6 +2952,7 @@ public static class BitmapHelper
 
         DrawSymbolGlyph(
             canvas, layer.SymbolId, rect, layer.Tint.ToSKColor(),
+            fit: layer.Fit,
             rotation: (float)layer.Rotation,
             outlined: layer.Outlined, outlineColor: layer.OutlineColor.ToSKColor(), outlineWidth: (float)layer.OutlineWidth,
             shadow: layer.Shadow, shadowColor: layer.ShadowColor.ToSKColor(), shadowBlur: (float)layer.ShadowBlur,
@@ -2847,7 +2974,8 @@ public static class BitmapHelper
         bool shadow = false, SKColor shadowColor = default, float shadowBlur = 0,
         float shadowOffsetX = 0, float shadowOffsetY = 0,
         bool useGradient = false, SKColor gradientStart = default, SKColor gradientEnd = default,
-        float gradientAngle = 0)
+        float gradientAngle = 0,
+        TileIconLayout.ImageFit fit = TileIconLayout.ImageFit.Fit)
     {
         if (rect.Width <= 0 || rect.Height <= 0) return;
 
@@ -2897,10 +3025,13 @@ public static class BitmapHelper
             return;
         }
 
-        var cx = rect.MidX;
-        var cy = rect.MidY;
-        var sx = rect.Width / gb.Width;
-        var sy = rect.Height / gb.Height;
+        SKRect fitted = fit == TileIconLayout.ImageFit.Stretch
+            ? rect
+            : TileIconLayout.ContainGlyph(rect, gb.Width, gb.Height);
+        var cx = fitted.MidX;
+        var cy = fitted.MidY;
+        var sx = fit == TileIconLayout.ImageFit.Stretch ? rect.Width / gb.Width : fitted.Width / gb.Width;
+        var sy = fit == TileIconLayout.ImageFit.Stretch ? rect.Height / gb.Height : fitted.Height / gb.Height;
 
         // Transform the glyph path into device-pixel space:
         // translate(-tightCenter) -> scale -> rotate -> translate(cx,cy).
@@ -3224,14 +3355,19 @@ public static class BitmapHelper
         int width,
         int height,
         int gridColumns,
-        SKRectI? wallpaperSource = null)
+        SKRectI? wallpaperSource = null,
+        bool drawBackground = true)
     {
         ArgumentNullException.ThrowIfNull(entry);
 
         var bitmap = new SKBitmap(width, height);
         using var canvas = new SKCanvas(bitmap);
 
-        DrawWallpaperOrColor(canvas, config, slotIndex, width, height, gridColumns, entry.BackColor, wallpaperSource);
+        if (drawBackground)
+            DrawWallpaperOrColor(canvas, config, slotIndex, width, height, gridColumns, entry.BackColor, wallpaperSource);
+        else
+            canvas.Clear(SKColors.Transparent);
+        int brightness = BeginButtonBrightness(canvas, width, height);
 
         if (entry.Image is { Width: > 0, Height: > 0 } image)
         {
@@ -3277,6 +3413,7 @@ public static class BitmapHelper
                 bold: entry.Bold);
         }
 
+        EndButtonBrightness(canvas, brightness);
         canvas.Flush();
         return bitmap;
     }
@@ -3290,18 +3427,121 @@ public static class BitmapHelper
         int width,
         int height,
         int gridColumns,
-        SKRectI? wallpaperSource = null)
+        SKRectI? wallpaperSource = null,
+        bool drawBackground = true)
     {
         var bitmap = new SKBitmap(width, height);
         using var canvas = new SKCanvas(bitmap);
 
-        DrawWallpaperOrColor(canvas, config, slotIndex, width, height, gridColumns,
-            Color.FromArgb(160, 0, 0, 0), wallpaperSource);
-
+        if (drawBackground)
+            DrawFolderBackTileBackground(canvas, ResolveWallpaper(config).wallpaper, wallpaperSource, width, height);
+        else
+            canvas.Clear(SKColors.Transparent);
         DrawFolderNavChevron(canvas, FolderNavTile.Back, width, height);
 
         canvas.Flush();
         return bitmap;
+    }
+
+    /// <summary>
+    /// Renders the mixer and settings exit tile: dark scrim, bright white house, and a crisp outline.
+    /// </summary>
+    public static SKBitmap RenderFolderHomeButton(
+        LoupedeckConfig config,
+        int slotIndex,
+        int width,
+        int height,
+        int gridColumns,
+        SKRectI? wallpaperSource = null,
+        bool drawBackground = true)
+    {
+        var bitmap = new SKBitmap(width, height);
+        using var canvas = new SKCanvas(bitmap);
+
+        if (drawBackground)
+            DrawHomeTileBackground(canvas, config, wallpaperSource, width, height);
+        else
+            canvas.Clear(SKColors.Transparent);
+        int brightness = BeginButtonBrightness(canvas, width, height);
+        DrawLightTileScrim(canvas, width, height);
+        DrawFolderHomeHouse(canvas, width, height);
+        DrawTileOutline(canvas, width, height);
+        EndButtonBrightness(canvas, brightness);
+
+        canvas.Flush();
+        return bitmap;
+    }
+
+    private static void DrawHomeTileBackground(SKCanvas canvas, LoupedeckConfig config, SKRectI? wallpaperSource,
+        int width, int height)
+    {
+        var (wallpaper, _) = ResolveWallpaper(config);
+        if (ReferenceEquals(wallpaper, WallpaperBehindKeys) || wallpaper == null)
+        {
+            canvas.Clear(SKColors.Transparent);
+            return;
+        }
+
+        if (wallpaperSource is { } source)
+        {
+            canvas.DrawBitmap(wallpaper,
+                new SKRect(source.Left, source.Top, source.Right, source.Bottom),
+                new SKRect(0, 0, width, height),
+                WallpaperSampling(canvas), paint: null);
+            return;
+        }
+
+        canvas.Clear(SKColors.Transparent);
+    }
+
+    private static void DrawLightTileScrim(SKCanvas canvas, int width, int height)
+    {
+        float inset = Math.Max(2f, Math.Min(width, height) * 0.04f);
+        using var paint = new SKPaint
+        {
+            Color = new SKColor(0, 0, 0, 70),
+            IsAntialias = true
+        };
+        canvas.DrawRoundRect(new SKRect(inset, inset, width - inset, height - inset), 8, 8, paint);
+    }
+
+    private static void DrawFolderHomeHouse(SKCanvas canvas, int width, int height)
+    {
+        float cx = width / 2f;
+        float cy = height / 2f + height * 0.04f;
+        float size = Math.Min(width, height) * 0.34f;
+
+        using var fill = new SKPaint
+        {
+            Color = SKColors.White,
+            Style = SKPaintStyle.Fill,
+            IsAntialias = true
+        };
+        using var stroke = new SKPaint
+        {
+            Color = SKColors.White,
+            Style = SKPaintStyle.Stroke,
+            StrokeWidth = Math.Max(3f, Math.Min(width, height) * 0.045f),
+            StrokeJoin = SKStrokeJoin.Round,
+            StrokeCap = SKStrokeCap.Round,
+            IsAntialias = true
+        };
+
+        using var builder = new SKPathBuilder();
+        builder.MoveTo(cx, cy - size);
+        builder.LineTo(cx + size, cy - size * 0.15f);
+        builder.LineTo(cx + size * 0.62f, cy - size * 0.15f);
+        builder.LineTo(cx + size * 0.62f, cy + size * 0.85f);
+        builder.LineTo(cx - size * 0.62f, cy + size * 0.85f);
+        builder.LineTo(cx - size * 0.62f, cy - size * 0.15f);
+        builder.LineTo(cx - size, cy - size * 0.15f);
+        builder.Close();
+        using var house = builder.Detach();
+        canvas.DrawPath(house, fill);
+
+        using var door = new SKPaint { Color = new SKColor(20, 20, 24), IsAntialias = true };
+        canvas.DrawRect(new SKRect(cx - size * 0.18f, cy + size * 0.22f, cx + size * 0.18f, cy + size * 0.85f), door);
+        canvas.DrawPath(house, stroke);
     }
 
     /// <summary>
@@ -3314,14 +3554,14 @@ public static class BitmapHelper
         using var arrowPaint = new SKPaint();
         arrowPaint.Color = SKColors.White;
         arrowPaint.Style = SKPaintStyle.Stroke;
-        arrowPaint.StrokeWidth = 6;
+        arrowPaint.StrokeWidth = Math.Max(9f, Math.Min(width, height) * 0.11f);
         arrowPaint.IsAntialias = true;
         arrowPaint.StrokeCap = SKStrokeCap.Round;
         arrowPaint.StrokeJoin = SKStrokeJoin.Round;
 
         var cx = width / 2f;
         var cy = height / 2f;
-        var size = Math.Min(width, height) * 0.30f;
+        var size = Math.Min(width, height) * 0.34f;
 
         // Mirrored for Next, so it points right.
         var direction = tile == FolderNavTile.Next ? -1f : 1f;
@@ -3345,12 +3585,16 @@ public static class BitmapHelper
         int width,
         int height,
         int gridColumns,
-        SKRectI? wallpaperSource = null)
+        SKRectI? wallpaperSource = null,
+        bool drawBackground = true)
     {
         var bitmap = new SKBitmap(width, height);
         using var canvas = new SKCanvas(bitmap);
 
-        DrawWallpaperOrColor(canvas, config, slotIndex, width, height, gridColumns, Colors.Black, wallpaperSource);
+        if (drawBackground)
+            DrawWallpaperOrColor(canvas, config, slotIndex, width, height, gridColumns, Colors.Black, wallpaperSource);
+        else
+            canvas.Clear(SKColors.Transparent);
 
         canvas.Flush();
         return bitmap;

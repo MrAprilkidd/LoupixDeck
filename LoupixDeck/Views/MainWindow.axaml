@@ -16,7 +16,7 @@
         x:DataType="vm:MainShellViewModel"
         d:DataContext="{d:DesignInstance Type=vm:MainShellViewModel, IsDesignTimeCreatable=True}"
         Icon="avares://LoupixDeck/Assets/logo.ico"
-        Title="LoupixDeck"
+        Title="Home Deck"
         x:Name="RootWindow">
     <!-- Copy/cut/paste of the selected button or side display (issue #166). Routed to the
          active device's VM. A focused TextBox (page name) consumes these first, so editing

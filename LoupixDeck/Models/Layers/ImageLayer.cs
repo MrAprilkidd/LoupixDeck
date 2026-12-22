@@ -159,5 +159,35 @@ public partial class ImageLayer : LayerBase
         }
     }
 
+    /// <summary>
+    /// How the picture fills its box. Fit (default) keeps the aspect ratio.
+    /// Omitted when Fit so older configs load unchanged.
+    /// </summary>
+    [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
+    public TileIconLayout.ImageFit Fit
+    {
+        get;
+        set
+        {
+            if (SetProperty(ref field, value))
+                OnDisplaySizeChanged();
+        }
+    } = TileIconLayout.ImageFit.Fit;
+
+    /// <summary>
+    /// When true this picture is a full-tile background and is not shrunk into the
+    /// label safe-zone. Off by default.
+    /// </summary>
+    [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
+    public bool IsBackground
+    {
+        get;
+        set => SetProperty(ref field, value);
+    }
+
+    [JsonIgnore]
+    public TileIconLayout.ImageFit[] FitOptions { get; } =
+        [TileIconLayout.ImageFit.Fit, TileIconLayout.ImageFit.Fill, TileIconLayout.ImageFit.Stretch];
+
     public override string LayerKind => Kind;
 }

@@ -277,6 +277,15 @@ public partial class Workspace : ObservableObject
     public bool ShouldSerializeShowFolderBadges() => !ShowFolderBadges;
 
     /// <summary>
+    /// Draws a high-contrast rounded frame on every tile of this workspace so keys stay
+    /// readable over a live Wallpaper Engine background. Off by default.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool TileOutlines { get; set; }
+
+    public bool ShouldSerializeTileOutlines() => TileOutlines;
+
+    /// <summary>
     /// The folders opened from the current page, outermost first. Runtime only: a launch or a
     /// workspace switch always starts on a page. Replaced as a whole, never mutated, so the
     /// device read thread can read it without a lock.

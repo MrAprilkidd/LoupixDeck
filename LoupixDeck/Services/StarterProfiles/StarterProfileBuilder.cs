@@ -365,5 +365,9 @@ public sealed class StarterProfileBuilder(DeviceShape shape, bool isWindows, ISt
         dial.RotaryLeftCommand = spec.Left ?? string.Empty;
         dial.RotaryRightCommand = spec.Right ?? string.Empty;
         dial.Command = spec.Press;
+
+        // Live volume dials show an arc and the percentage on the side strip while idle and turning.
+        if (spec.Left == StarterCommands.DefaultVolume || spec.Right == StarterCommands.DefaultVolume)
+            dial.StripIndicator = StripIndicatorStyle.Arc;
     }
 }

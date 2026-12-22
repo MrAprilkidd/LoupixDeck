@@ -40,7 +40,7 @@
                     BorderThickness="0,0,0,1"
                     Padding="20,18">
                 <StackPanel Spacing="4" HorizontalAlignment="Center">
-                    <TextBlock Text="LoupixDeck"
+                    <TextBlock Text="Home Deck"
                                FontSize="24" FontWeight="SemiBold"
                                Foreground="{DynamicResource AppTextPrimary}"
                                HorizontalAlignment="Center" />

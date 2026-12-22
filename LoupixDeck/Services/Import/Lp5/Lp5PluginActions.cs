@@ -96,7 +96,10 @@ internal static class Lp5PluginActions
             case "$AudioControl___Loupedeck.AudioControlPlugin.AudioControlVolumeAdjustment":
                 // Used both as the dial turn and as its press ("reset"); Audio.AppVolume mutes on a press.
                 string app = parameter("type") == "application" ? AppId(parameter("endpoint")) : null;
-                return app != null ? WithParameter("Audio.AppVolume", app) : null;
+                if (app != null) return WithParameter("Audio.AppVolume", app);
+                // A device volume dial: follow the default output when the import cannot name one.
+                string device = parameter("endpoint");
+                return WithParameter("Audio.Volume", string.IsNullOrEmpty(device) ? "@default" : device);
 
             default:
                 return null;
@@ -199,8 +202,11 @@ internal static class Lp5PluginActions
 
         foreach ((string prefix, string name) in ParameterizedAdjustments)
         {
-            if (rotateRef.Length > prefix.Length && rotateRef.StartsWith(prefix, StringComparison.Ordinal))
-                return WithParameter(name, rotateRef[prefix.Length..]);
+            if (rotateRef.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                string id = rotateRef[prefix.Length..];
+                return WithParameter(name, string.IsNullOrEmpty(id) ? "@default" : id);
+            }
         }
 
         return null;

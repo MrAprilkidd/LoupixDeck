@@ -40,7 +40,7 @@ public sealed unsafe partial class WindowsUpdateNotifier : IUpdateNotifier
             NotifyIconData data = Create(windowHandle, icon?.Handle ?? IntPtr.Zero);
 
             data.uFlags = NifIcon | NifTip;
-            SetText(data.szTip, 128, "LoupixDeck");
+            SetText(data.szTip, 128, "Home Deck");
             if (!ShellNotifyIcon(NimAdd, ref data))
             {
                 icon?.Dispose();
