@@ -2482,7 +2482,7 @@ public partial class LoupedeckLiveSController(
             try
             {
                 if (!CommandBinding.IsNullOrEmpty(wrapped))
-                    await commandService.ExecuteCommand(wrapped, ButtonTargets.TouchButton, null,
+                    await commandService.ExecuteCommand(wrapped, ButtonTargets.TouchButton, button.Index,
                         buttonKey: button.RuntimeKey);
             }
             catch (Exception ex)

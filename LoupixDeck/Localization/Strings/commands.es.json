@@ -198,5 +198,9 @@
   "Paste a text through the clipboard": "Pegar un texto a través del portapapeles",
   "Grok Bot Shortcut": "Atajo de Grok Bot",
   "Trigger a Grok Bot in the background without stealing game focus": "Activa un Grok Bot en segundo plano sin quitar el foco del juego",
-  "Grok Bot": "Grok Bot"
+  "Grok Bot": "Grok Bot",
+  "Stopwatch": "Cronómetro",
+  "Tap to start or pause; hold to reset. Shows elapsed time on the tile": "Toca para iniciar o pausar; mantén para reiniciar. Muestra el tiempo en la tecla",
+  "Reset Stopwatch": "Reiniciar cronómetro",
+  "Reset the stopwatch to 00:00": "Reinicia el cronómetro a 00:00"
 }
