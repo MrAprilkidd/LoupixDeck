@@ -166,7 +166,7 @@ public static class LiveDesktopCapture
         {
             LastMethod = "PrintWindow " + DescribeWindow(hwnd);
             _lastFailure = null;
-            Console.WriteLine("[Wallpaper] icon-free capture " + LastMethod);
+            LogCaptureMethod(LastMethod);
             return true;
         }
 
@@ -181,7 +181,7 @@ public static class LiveDesktopCapture
             {
                 LastMethod = "GraphicsCapture " + DescribeWindow(topLevel);
                 _lastFailure = null;
-                Console.WriteLine("[Wallpaper] icon-free capture " + LastMethod);
+                LogCaptureMethod(LastMethod);
                 return true;
             }
 
@@ -196,7 +196,7 @@ public static class LiveDesktopCapture
                 {
                     LastMethod = "DwmThumbnail " + DescribeWindow(topLevel);
                     _lastFailure = null;
-                    Console.WriteLine("[Wallpaper] icon-free capture " + LastMethod);
+                    LogCaptureMethod(LastMethod);
                     return true;
                 }
             }
@@ -214,7 +214,7 @@ public static class LiveDesktopCapture
         {
             LastMethod = "PrintWindow " + DescribeWindow(parent);
             _lastFailure = null;
-            Console.WriteLine("[Wallpaper] icon-free capture " + LastMethod);
+            LogCaptureMethod(LastMethod);
             return true;
         }
 
@@ -344,6 +344,15 @@ public static class LiveDesktopCapture
     }
 
     private static string _lastFailure;
+    private static string _lastLoggedMethod;
+
+    private static void LogCaptureMethod(string method)
+    {
+        if (string.Equals(_lastLoggedMethod, method, StringComparison.Ordinal))
+            return;
+        _lastLoggedMethod = method;
+        Console.WriteLine("[Wallpaper] icon-free capture " + method);
+    }
 
     private static void LogCaptureFailure(string reason)
     {

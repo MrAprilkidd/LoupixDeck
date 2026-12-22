@@ -60,10 +60,10 @@ public sealed class HomeDeckMixerSettings
 /// <summary>One linked mixer target: a playback endpoint or an app session.</summary>
 public sealed class MixerDialLink
 {
-    /// <summary><c>endpoint</c> or <c>session</c>.</summary>
+    /// <summary><c>endpoint</c>, <c>session</c>, or <c>setting</c>.</summary>
     public string Kind { get; set; }
 
-    /// <summary>Endpoint id, or session instance id.</summary>
+    /// <summary>Endpoint id, session instance id, or setting id.</summary>
     public string Id { get; set; }
 
     /// <summary>Short label shown on the side strip.</summary>
@@ -73,8 +73,12 @@ public sealed class MixerDialLink
     [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
     public string ProcessName { get; set; }
 
+    public bool IsSetting => string.Equals(Kind, "setting", StringComparison.OrdinalIgnoreCase);
+
     public string Command =>
-        string.Equals(Kind, "session", StringComparison.OrdinalIgnoreCase)
-            ? $"HomeDeck.Volume(session:{Id})"
-            : $"HomeDeck.Volume(endpoint:{Id})";
+        IsSetting
+            ? $"HomeDeck.Setting({Id})"
+            : string.Equals(Kind, "session", StringComparison.OrdinalIgnoreCase)
+                ? $"HomeDeck.Volume(session:{Id})"
+                : $"HomeDeck.Volume(endpoint:{Id})";
 }

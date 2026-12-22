@@ -58,4 +58,8 @@ public static class HomeDeckSettingsCatalog
     public static int Clamp(int value) => Math.Clamp(value, 0, 100);
 
     public static int StepBy(int current, int ticks) => Clamp(current + ticks * Step);
+
+    public static HomeDeckSettingEntry Find(LoupedeckConfig config, string id) =>
+        Create(config).FirstOrDefault(entry =>
+            string.Equals(entry.Id, id, StringComparison.OrdinalIgnoreCase));
 }

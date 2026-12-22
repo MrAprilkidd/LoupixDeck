@@ -231,8 +231,8 @@ public sealed class DynamicTextManager : IDynamicTextManager, IDisposable
 
                 var parms = chain.First.GetParameters();
                 var interval = command.UpdateInterval;
-                if (interval < TimeSpan.FromMilliseconds(250))
-                    interval = TimeSpan.FromMilliseconds(250);
+                if (interval < TimeSpan.FromMilliseconds(100))
+                    interval = TimeSpan.FromMilliseconds(100);
 
                 entries.Add(new Entry
                 {

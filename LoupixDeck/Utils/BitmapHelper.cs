@@ -3355,14 +3355,18 @@ public static class BitmapHelper
         int width,
         int height,
         int gridColumns,
-        SKRectI? wallpaperSource = null)
+        SKRectI? wallpaperSource = null,
+        bool drawBackground = true)
     {
         ArgumentNullException.ThrowIfNull(entry);
 
         var bitmap = new SKBitmap(width, height);
         using var canvas = new SKCanvas(bitmap);
 
-        DrawWallpaperOrColor(canvas, config, slotIndex, width, height, gridColumns, entry.BackColor, wallpaperSource);
+        if (drawBackground)
+            DrawWallpaperOrColor(canvas, config, slotIndex, width, height, gridColumns, entry.BackColor, wallpaperSource);
+        else
+            canvas.Clear(SKColors.Transparent);
         int brightness = BeginButtonBrightness(canvas, width, height);
 
         if (entry.Image is { Width: > 0, Height: > 0 } image)
@@ -3423,12 +3427,16 @@ public static class BitmapHelper
         int width,
         int height,
         int gridColumns,
-        SKRectI? wallpaperSource = null)
+        SKRectI? wallpaperSource = null,
+        bool drawBackground = true)
     {
         var bitmap = new SKBitmap(width, height);
         using var canvas = new SKCanvas(bitmap);
 
-        DrawFolderBackTileBackground(canvas, ResolveWallpaper(config).wallpaper, wallpaperSource, width, height);
+        if (drawBackground)
+            DrawFolderBackTileBackground(canvas, ResolveWallpaper(config).wallpaper, wallpaperSource, width, height);
+        else
+            canvas.Clear(SKColors.Transparent);
         DrawFolderNavChevron(canvas, FolderNavTile.Back, width, height);
 
         canvas.Flush();
@@ -3444,12 +3452,16 @@ public static class BitmapHelper
         int width,
         int height,
         int gridColumns,
-        SKRectI? wallpaperSource = null)
+        SKRectI? wallpaperSource = null,
+        bool drawBackground = true)
     {
         var bitmap = new SKBitmap(width, height);
         using var canvas = new SKCanvas(bitmap);
 
-        DrawHomeTileBackground(canvas, config, wallpaperSource, width, height);
+        if (drawBackground)
+            DrawHomeTileBackground(canvas, config, wallpaperSource, width, height);
+        else
+            canvas.Clear(SKColors.Transparent);
         int brightness = BeginButtonBrightness(canvas, width, height);
         DrawLightTileScrim(canvas, width, height);
         DrawFolderHomeHouse(canvas, width, height);
@@ -3573,12 +3585,16 @@ public static class BitmapHelper
         int width,
         int height,
         int gridColumns,
-        SKRectI? wallpaperSource = null)
+        SKRectI? wallpaperSource = null,
+        bool drawBackground = true)
     {
         var bitmap = new SKBitmap(width, height);
         using var canvas = new SKCanvas(bitmap);
 
-        DrawWallpaperOrColor(canvas, config, slotIndex, width, height, gridColumns, Colors.Black, wallpaperSource);
+        if (drawBackground)
+            DrawWallpaperOrColor(canvas, config, slotIndex, width, height, gridColumns, Colors.Black, wallpaperSource);
+        else
+            canvas.Clear(SKColors.Transparent);
 
         canvas.Flush();
         return bitmap;

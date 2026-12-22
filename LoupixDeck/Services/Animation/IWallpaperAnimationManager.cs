@@ -50,6 +50,15 @@ public interface IWallpaperAnimationManager
     bool TryRedirectStripRedraw(RotarySide side, SKBitmap foreground);
 
     /// <summary>
+    /// While a clip is playing, draws these folder tiles over the live wallpaper instead of the
+    /// page keys. Takes ownership of <paramref name="tiles"/>. Returns false when no clip is playing.
+    /// </summary>
+    bool TryRedirectFolderRedraw(SKBitmap[] tiles);
+
+    /// <summary>Stops drawing folder tiles so the page keys come back.</summary>
+    void ClearFolderOverlay();
+
+    /// <summary>
     /// Raised when <see cref="CarriesStrips"/> may have changed — playback started, stopped,
     /// paused or resumed — so the strips can be redrawn for the new owner of their pixels.
     /// </summary>

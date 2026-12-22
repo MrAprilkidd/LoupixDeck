@@ -112,6 +112,14 @@ public class VolumeDialAndLiveDesktopTests
         Assert.Equal("HomeDeck.ToggleVolumeBank", LoupixDeck.Commands.HomeDeckToggleVolumeBankCommand.CommandName);
         Assert.Equal("HomeDeck.Volume", LoupixDeck.Commands.HomeDeckVolumeCommand.CommandName);
         Assert.Equal("HomeDeck.Settings", LoupixDeck.Commands.HomeDeckSettingsCommand.CommandName);
+        Assert.Equal("HomeDeck.Setting(total-brightness)",
+            new MixerDialLink { Kind = "setting", Id = "total-brightness" }.Command);
+        Assert.Equal("HomeDeck.ClockDate", LoupixDeck.Commands.DynamicText.HomeDeckClockDateCommand.CommandName);
+        var noon = new DateTime(2026, 12, 22, 15, 44, 0);
+        Assert.Equal("3:44 PM", LoupixDeck.Commands.DynamicText.ClockDateTile.TimeLine(noon));
+        Assert.Equal("Dec 22", LoupixDeck.Commands.DynamicText.ClockDateTile.MonthDayLine(noon));
+        Assert.Equal("12/22/2026", LoupixDeck.Commands.DynamicText.ClockDateTile.NumericDateLine(noon));
+        Assert.Equal(90f, LoupixDeck.Commands.DynamicText.StopwatchTile.SweepDegrees(TimeSpan.FromSeconds(15)));
     }
 
     [Fact]

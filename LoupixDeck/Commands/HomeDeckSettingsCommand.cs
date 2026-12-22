@@ -3,6 +3,7 @@ using LoupixDeck.Commands.Base;
 using LoupixDeck.Controllers;
 using LoupixDeck.Models;
 using LoupixDeck.Services.FolderNavigation;
+using LoupixDeck.Services.HomeDeckMixer;
 using LoupixDeck.Services.HomeDeckSettings;
 
 namespace LoupixDeck.Commands;
@@ -16,11 +17,13 @@ namespace LoupixDeck.Commands;
 public sealed class HomeDeckSettingsCommand(
     IFolderNavigationService folderNav,
     LoupedeckConfig config,
-    IDeviceController controller) : IExecutableCommand
+    IDeviceController controller,
+    HomeDeckMixerService mixer,
+    IHomeDeckAudioService audio) : IExecutableCommand
 {
     public const string CommandName = "HomeDeck.Settings";
 
     public Task Execute(string[] parameters) =>
         Dispatcher.UIThread.InvokeAsync(() =>
-            folderNav.OpenFolder(new SettingsFolderProvider(config, controller, folderNav)));
+            folderNav.OpenFolder(new SettingsFolderProvider(config, controller, folderNav, mixer, audio)));
 }

@@ -16,6 +16,8 @@ public sealed class MixerFolderProvider : IFolderProvider
     private readonly IHomeDeckAudioService _audio;
     private readonly HomeDeckMixerService _mixer;
     private readonly IFolderNavigationService _folderNav;
+    private readonly LoupixDeck.Models.LoupedeckConfig _config;
+    private readonly LoupixDeck.Controllers.IDeviceController _controller;
     private int _page;
     private MixerTab _tab = MixerTab.Apps;
     private readonly object _holdGate = new();
@@ -26,11 +28,14 @@ public sealed class MixerFolderProvider : IFolderProvider
     private int? _unbindFlashDial;
 
     public MixerFolderProvider(IHomeDeckAudioService audio, HomeDeckMixerService mixer,
-        IFolderNavigationService folderNav)
+        IFolderNavigationService folderNav, LoupixDeck.Models.LoupedeckConfig config = null,
+        LoupixDeck.Controllers.IDeviceController controller = null)
     {
         _audio = audio;
         _mixer = mixer;
         _folderNav = folderNav;
+        _config = config;
+        _controller = controller;
     }
 
     public string Title => "Mixer";
@@ -216,6 +221,14 @@ public sealed class MixerFolderProvider : IFolderProvider
         if (_heldDial == dial || _unbindFlashDial == dial)
             return new AdjustmentValue(double.NaN, DialStatus(dial));
 
+        if (target.StartsWith("setting:", StringComparison.OrdinalIgnoreCase))
+        {
+            var entry = LoupixDeck.Services.HomeDeckSettings.HomeDeckSettingsCatalog.Find(_config, target["setting:".Length..]);
+            if (entry == null) return new AdjustmentValue(double.NaN, "Idle");
+            int percent = entry.Read();
+            return new AdjustmentValue(percent / 100.0, $"{percent}%");
+        }
+
         if (!_audio.TryGetVolume(target, out float volume, out bool muted, out string label, out bool running))
             return new AdjustmentValue(double.NaN, _mixer.DialLabel(dial));
 
@@ -226,7 +239,21 @@ public sealed class MixerFolderProvider : IFolderProvider
     private Task Turn(int dial, int ticks)
     {
         string target = _mixer.DialTarget(dial);
-        if (target != null) _audio.Adjust(target, ticks);
+        if (target != null && target.StartsWith("setting:", StringComparison.OrdinalIgnoreCase))
+        {
+            var entry = LoupixDeck.Services.HomeDeckSettings.HomeDeckSettingsCatalog.Find(_config, target["setting:".Length..]);
+            if (entry != null)
+            {
+                entry.Write(LoupixDeck.Services.HomeDeckSettings.HomeDeckSettingsCatalog.StepBy(entry.Read(), ticks));
+                try { _controller?.SaveConfig(); }
+                catch (Exception ex) { Console.WriteLine($"[HomeDeck.Mixer] save failed: {ex.Message}"); }
+            }
+        }
+        else if (target != null)
+        {
+            _audio.Adjust(target, ticks);
+        }
+
         EntriesChanged?.Invoke();
         return Task.CompletedTask;
     }

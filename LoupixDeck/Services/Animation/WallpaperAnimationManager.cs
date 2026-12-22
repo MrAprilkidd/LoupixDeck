@@ -167,6 +167,29 @@ public sealed class WallpaperAnimationManager : IWallpaperAnimationManager, IDis
         return true;
     }
 
+    public bool TryRedirectFolderRedraw(SKBitmap[] tiles)
+    {
+        var source = _source;
+        if (source is not { IsActive: true })
+        {
+            if (tiles != null)
+            {
+                foreach (SKBitmap tile in tiles) tile?.Dispose();
+            }
+            return false;
+        }
+
+        source.SetFolderTiles(tiles);
+        _scheduler.RequestFrame(source);
+        return true;
+    }
+
+    public void ClearFolderOverlay()
+    {
+        _source?.SetFolderTiles(null);
+        RequestFrame();
+    }
+
     public bool TryRedirectStripRedraw(RotarySide side, SKBitmap foreground)
     {
         var source = _source;
@@ -462,7 +485,6 @@ public sealed class WallpaperAnimationManager : IWallpaperAnimationManager, IDis
         // Switching it back on repaints the page, which hands the redraw to the clip again.
         _deviceProvider.GetService<Controllers.IDeviceController>()?.IsDeviceOff != true &&
         !_screensaverActive &&
-        !_folderNav.IsActive &&
         !_fullDisplay.IsActive &&
         !_exclusiveMode.Owns(ExclusiveControlScope.TouchButtons);
 

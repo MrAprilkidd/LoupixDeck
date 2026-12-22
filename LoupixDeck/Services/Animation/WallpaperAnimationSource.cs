@@ -53,6 +53,9 @@ public sealed class WallpaperAnimationSource : IAnimationSource, IDisposable
     // them over; they are swapped and read under SkiaRenderGate.Sync, like the key foregrounds.
     private readonly SKBitmap[] _strips = new SKBitmap[2];
 
+    // Folder tiles drawn over the live wallpaper while a folder is open. Null means the page keys.
+    private SKBitmap[] _folderTiles;
+
     private volatile bool _active;
     private volatile bool _enabled = true;
     private bool _disposed;
@@ -223,6 +226,26 @@ public sealed class WallpaperAnimationSource : IAnimationSource, IDisposable
     /// Replaces one side strip's content, drawn over its column from the next frame on. Takes
     /// ownership of <paramref name="strip"/>, also when the source is already disposed.
     /// </summary>
+    /// <summary>Replaces the folder overlay. Takes ownership of <paramref name="tiles"/>.</summary>
+    public void SetFolderTiles(SKBitmap[] tiles)
+    {
+        lock (SkiaRenderGate.Sync)
+        {
+            if (_folderTiles != null)
+            {
+                foreach (SKBitmap tile in _folderTiles) tile?.Dispose();
+            }
+
+            _folderTiles = _disposed ? null : tiles;
+            if (_disposed && tiles != null)
+            {
+                foreach (SKBitmap tile in tiles) tile?.Dispose();
+            }
+        }
+
+        MarkOverlayDirty();
+    }
+
     public void SetStrip(RotarySide side, SKBitmap strip)
     {
         var idx = side == RotarySide.Right ? 1 : 0;
@@ -364,31 +387,46 @@ public sealed class WallpaperAnimationSource : IAnimationSource, IDisposable
         DrawStrip(canvas, _strips[0], 0);
         DrawStrip(canvas, _strips[1], rightColumnX);
 
-        var buttons = page.TouchButtons;
-        if (buttons == null) return;
-
-        foreach (var button in buttons)
+        if (_folderTiles != null)
         {
-            if (button == null) continue;
-            if ((uint)button.Index >= (uint)_keyRects.Length) continue;
-
-            var rect = _keyRects[button.Index];
-            var destination = new SKRect(rect.Left, rect.Top, rect.Right, rect.Bottom);
-
-            if (button.BackgroundEnabled)
+            for (var slot = 0; slot < _folderTiles.Length && slot < _keyRects.Length; slot++)
             {
-                // An explicit background hides the wallpaper behind this key, video included —
-                // the same rule the static path applies.
-                using var back = new SKPaint { Color = button.BackColor.ToSKColor() };
-                canvas.DrawRect(destination, back);
+                var tile = _folderTiles[slot];
+                if (tile == null) continue;
+                var rect = _keyRects[slot];
+                var destination = new SKRect(rect.Left, rect.Top, rect.Right, rect.Bottom);
+                canvas.DrawBitmap(tile, new SKRect(0, 0, tile.Width, tile.Height),
+                    destination, SKSamplingOptions.Default, paint: null);
             }
+        }
+        else
+        {
+            var buttons = page.TouchButtons;
+            if (buttons == null) return;
 
-            // The page-name tile covers the key while it is shown.
-            var foreground = _temporaryTile(button.Index) ?? _foregrounds.Get(button);
-            if (foreground == null) continue;
+            foreach (var button in buttons)
+            {
+                if (button == null) continue;
+                if ((uint)button.Index >= (uint)_keyRects.Length) continue;
 
-            canvas.DrawBitmap(foreground, new SKRect(0, 0, foreground.Width, foreground.Height),
-                destination, SKSamplingOptions.Default, paint: null);
+                var rect = _keyRects[button.Index];
+                var destination = new SKRect(rect.Left, rect.Top, rect.Right, rect.Bottom);
+
+                if (button.BackgroundEnabled)
+                {
+                    // An explicit background hides the wallpaper behind this key, video included —
+                    // the same rule the static path applies.
+                    using var back = new SKPaint { Color = button.BackColor.ToSKColor() };
+                    canvas.DrawRect(destination, back);
+                }
+
+                // The page-name tile covers the key while it is shown.
+                var foreground = _temporaryTile(button.Index) ?? _foregrounds.Get(button);
+                if (foreground == null) continue;
+
+                canvas.DrawBitmap(foreground, new SKRect(0, 0, foreground.Width, foreground.Height),
+                    destination, SKSamplingOptions.Default, paint: null);
+            }
         }
 
         // The Live S dial labels sit on top of their keys, as on the static path.
@@ -454,6 +492,12 @@ public sealed class WallpaperAnimationSource : IAnimationSource, IDisposable
             {
                 _strips[i]?.Dispose();
                 _strips[i] = null;
+            }
+
+            if (_folderTiles != null)
+            {
+                foreach (SKBitmap tile in _folderTiles) tile?.Dispose();
+                _folderTiles = null;
             }
         }
     }

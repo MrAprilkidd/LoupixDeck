@@ -97,6 +97,27 @@ public sealed class HomeDeckMixerService
         Changed?.Invoke();
     }
 
+    public bool TryLinkSetting(string id, string label)
+    {
+        if (_linkingDial is not { } dial || string.IsNullOrWhiteSpace(id)) return false;
+
+        int slot = SlotForDial(dial);
+        if (slot < 0) return false;
+
+        Settings.Banks[Settings.ActiveBank][slot] = new MixerDialLink
+        {
+            Kind = "setting",
+            Id = id,
+            Label = label
+        };
+
+        _linkingDial = null;
+        ApplyActiveBank();
+        Persist();
+        Changed?.Invoke();
+        return true;
+    }
+
     public bool TryLink(HomeDeckAudioTarget target)
     {
         if (_linkingDial is not { } dial || target == null) return false;
@@ -131,19 +152,30 @@ public sealed class HomeDeckMixerService
             MixerDialLink link = Settings.GetLink(Settings.ActiveBank, SlotForDial(dial));
             if (link == null)
             {
-                button.DisplayText = $"D{dial}";
+                ClearDial(button, dial);
                 continue;
             }
 
-            HomeDeckAudioTarget live = _audio.Find(link.Kind, link.Id, link.ProcessName);
-            string command = live != null
-                ? new MixerDialLink { Kind = live.LinkKind, Id = live.Id }.Command
-                : link.Command;
+            string command;
+            string label;
+            if (link.IsSetting)
+            {
+                command = link.Command;
+                label = link.Label ?? link.Id;
+            }
+            else
+            {
+                HomeDeckAudioTarget live = _audio.Find(link.Kind, link.Id, link.ProcessName);
+                command = live != null
+                    ? new MixerDialLink { Kind = live.LinkKind, Id = live.Id }.Command
+                    : link.Command;
+                label = live is { Running: true } ? (live.ShortLabel ?? link.Label) : (link.Label ?? "Idle");
+            }
 
             button.RotaryLeftCommand = command;
             button.RotaryRightCommand = command;
             button.Command = command;
-            button.DisplayText = live is { Running: true } ? (live.ShortLabel ?? link.Label) : (link.Label ?? "Idle");
+            button.DisplayText = label;
             button.StripIndicator = StripIndicatorStyle.Arc;
         }
 
@@ -157,6 +189,7 @@ public sealed class HomeDeckMixerService
 
         MixerDialLink link = Settings.GetLink(Settings.ActiveBank, SlotForDial(globalDial));
         if (link == null) return $"Bank {Settings.ActiveBank + 1}";
+        if (link.IsSetting) return link.Label ?? link.Id;
 
         HomeDeckAudioTarget live = _audio.Find(link.Kind, link.Id, link.ProcessName);
         if (live == null || !live.Running) return link.Label ?? "Idle";
@@ -168,8 +201,18 @@ public sealed class HomeDeckMixerService
         if (globalDial == PinnedDial) return "@default";
         MixerDialLink link = Settings.GetLink(Settings.ActiveBank, SlotForDial(globalDial));
         if (link == null) return null;
+        if (link.IsSetting) return $"setting:{link.Id}";
         HomeDeckAudioTarget live = _audio.Find(link.Kind, link.Id, link.ProcessName);
         return live != null ? $"{live.LinkKind}:{live.Id}" : $"{link.Kind}:{link.Id}";
+    }
+
+    private static void ClearDial(RotaryButton button, int dial)
+    {
+        button.RotaryLeftCommand = CommandBinding.Empty;
+        button.RotaryRightCommand = CommandBinding.Empty;
+        button.Command = CommandBinding.Empty;
+        button.DisplayText = $"D{dial}";
+        button.StripIndicator = StripIndicatorStyle.Bar;
     }
 
     public static int SlotForDial(int globalDial) => globalDial - 1;

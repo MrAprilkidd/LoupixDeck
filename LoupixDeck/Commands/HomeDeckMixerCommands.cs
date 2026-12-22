@@ -1,8 +1,11 @@
 using Avalonia.Threading;
 using LoupixDeck.Commands.Base;
+using LoupixDeck.Controllers;
 using LoupixDeck.PluginSdk;
 using LoupixDeck.Services.FolderNavigation;
+using LoupixDeck.Models;
 using LoupixDeck.Services.HomeDeckMixer;
+using LoupixDeck.Services.HomeDeckSettings;
 
 namespace LoupixDeck.Commands;
 
@@ -15,13 +18,15 @@ namespace LoupixDeck.Commands;
 public sealed class HomeDeckMixerCommand(
     IFolderNavigationService folderNav,
     IHomeDeckAudioService audio,
-    HomeDeckMixerService mixer) : IExecutableCommand
+    HomeDeckMixerService mixer,
+    LoupedeckConfig config,
+    IDeviceController controller) : IExecutableCommand
 {
     public const string CommandName = "HomeDeck.Mixer";
 
     public Task Execute(string[] parameters) =>
         Dispatcher.UIThread.InvokeAsync(() =>
-            folderNav.OpenFolder(new MixerFolderProvider(audio, mixer, folderNav)));
+            folderNav.OpenFolder(new MixerFolderProvider(audio, mixer, folderNav, config, controller)));
 }
 
 [Command(
@@ -86,4 +91,45 @@ public sealed class HomeDeckVolumeCommand(IHomeDeckAudioService audio) : ICoreAd
         parameters is { Length: > 0 } && !string.IsNullOrWhiteSpace(parameters[0])
             ? parameters[0]
             : "@default";
+}
+
+[Command(
+    HomeDeckSettingCommand.CommandName,
+    "Home Deck Setting",
+    "Home Deck",
+    "({Setting})",
+    ["Setting"],
+    [typeof(string)],
+    ["total-brightness"],
+    Icon = "\U000F0493",
+    Description = "Turn to change a linked Home Deck setting such as brightness")]
+public sealed class HomeDeckSettingCommand(LoupedeckConfig config, IDeviceController controller) : ICoreAdjustmentCommand
+{
+    public const string CommandName = "HomeDeck.Setting";
+
+    public Task Execute(string[] parameters) => Task.CompletedTask;
+
+    public Task ApplyAdjustment(string[] parameters, int ticks)
+    {
+        HomeDeckSettingEntry entry = HomeDeckSettingsCatalog.Find(config, Target(parameters));
+        if (entry == null) return Task.CompletedTask;
+
+        entry.Write(HomeDeckSettingsCatalog.StepBy(entry.Read(), ticks));
+        try { controller?.SaveConfig(); }
+        catch (Exception ex) { Console.WriteLine($"[HomeDeck.Setting] save failed: {ex.Message}"); }
+        return Task.CompletedTask;
+    }
+
+    public Task ApplyReset(string[] parameters) => Task.CompletedTask;
+
+    public AdjustmentValue? GetValue(string[] parameters)
+    {
+        HomeDeckSettingEntry entry = HomeDeckSettingsCatalog.Find(config, Target(parameters));
+        if (entry == null) return new AdjustmentValue(double.NaN, "Idle");
+        int percent = entry.Read();
+        return new AdjustmentValue(percent / 100.0, $"{percent}%");
+    }
+
+    private static string Target(string[] parameters) =>
+        parameters is { Length: > 0 } ? parameters[0] : null;
 }

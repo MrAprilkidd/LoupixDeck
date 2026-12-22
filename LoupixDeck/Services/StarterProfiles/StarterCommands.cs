@@ -9,7 +9,7 @@ internal static class StarterCommands
 
     public static string Workspace(Guid id) => $"System.GotoWorkspace({id})";
 
-    public const string Clock = "DynamicText.Clock(HH:mm)";
+    public const string Clock = "HomeDeck.ClockDate";
 
     public static readonly string PlayPause = Keys("PlayPause");
     public static readonly string PreviousTrack = Keys("PrevTrack");

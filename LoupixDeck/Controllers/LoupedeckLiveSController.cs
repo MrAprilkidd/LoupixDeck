@@ -1535,10 +1535,27 @@ public partial class LoupedeckLiveSController(
         if (folderNav.IsActive)
         {
             long probe = Services.Diagnostics.FolderRedrawProbe.Begin();
-            SkiaSharp.SKBitmap folderStrip = RenderFolderStrip(side);
+            bool live = wallpaperAnimation.CarriesStrips;
+            SkiaSharp.SKBitmap folderStrip = RenderFolderStrip(side, drawBackground: !live);
             Services.Diagnostics.FolderRedrawProbe.End("  strip render", probe);
 
             probe = Services.Diagnostics.FolderRedrawProbe.Begin();
+            if (live)
+            {
+                var mirror = folderStrip == null
+                    ? null
+                    : BitmapHelper.ComposeStripOverBackground(folderStrip, config, side, StripWidth, StripHeight,
+                        SkiaSharp.SKColors.Black);
+                if (wallpaperAnimation.TryRedirectStripRedraw(side, folderStrip))
+                {
+                    mirror?.Dispose();
+                    Services.Diagnostics.FolderRedrawProbe.End("  strip send", probe);
+                    return;
+                }
+
+                folderStrip = mirror;
+            }
+
             await PushStrip(side, folderStrip);
             Services.Diagnostics.FolderRedrawProbe.End("  strip send", probe);
             return;
@@ -2967,10 +2984,7 @@ public partial class LoupedeckLiveSController(
         // screensaver, that input was a "wake" gesture — consume it (no normal action).
         if (screensaver.NotifyActivity()) return;
 
-        if (!(folderNav.CurrentProvider is SettingsFolderProvider &&
-              TryGetRotaryIndex(e.ButtonId, out var settingsDial) &&
-              settingsDial == 2))
-            WakeScreenButtons();
+        WakeScreenButtons();
 
         if (StopFullDisplayOnInput()) return;
 
@@ -3610,42 +3624,51 @@ public partial class LoupedeckLiveSController(
                 SkiaSharp.SKBitmap[] tiles = new SkiaSharp.SKBitmap[grid.GridSlots];
                 long probeTotal = Services.Diagnostics.FolderRedrawProbe.Begin();
                 long probe = probeTotal;
+                bool liveWallpaper = wallpaperAnimation.CarriesStrips;
+                bool handedOff = false;
                 try
                 {
                     for (int slot = 0; slot < grid.GridSlots; slot++)
                     {
                         // The page's own keys sample the wallpaper at this rectangle, so the folder does too.
                         SkiaSharp.SKRectI wallpaperKey = device.GetWallpaperKeyRect(slot);
+                        bool drawBackground = !liveWallpaper;
 
                         if (slot == grid.BackSlotIndex && folderNav.CurrentProvider?.UsesHostBackSlot != false)
                         {
                             tiles[slot] = folderNav.CurrentProvider?.UsesHomeExit == true
                                 ? BitmapHelper.RenderFolderHomeButton(config, slot, keySize, keySize,
-                                    grid.Columns, wallpaperKey)
+                                    grid.Columns, wallpaperKey, drawBackground)
                                 : BitmapHelper.RenderFolderBackButton(config, slot, keySize, keySize,
-                                    grid.Columns, wallpaperKey);
+                                    grid.Columns, wallpaperKey, drawBackground);
                         }
                         else if (entries.TryGetValue(slot, out var entry))
                         {
                             tiles[slot] = BitmapHelper.RenderFolderEntry(entry, config, slot, keySize, keySize,
-                                grid.Columns, wallpaperKey);
+                                grid.Columns, wallpaperKey, drawBackground);
                         }
                         else
                         {
                             tiles[slot] = BitmapHelper.RenderEmptyFolderSlot(config, slot, keySize, keySize,
-                                grid.Columns, wallpaperKey);
+                                grid.Columns, wallpaperKey, drawBackground);
                         }
                     }
 
                     Services.Diagnostics.FolderRedrawProbe.End("render tiles", probe);
 
                     probe = Services.Diagnostics.FolderRedrawProbe.Begin();
-                    await DrawFolderGrid(device, tiles, folderNav.CurrentProvider);
+                    if (liveWallpaper && wallpaperAnimation.TryRedirectFolderRedraw(tiles))
+                        handedOff = true;
+                    else
+                        await DrawFolderGrid(device, tiles, folderNav.CurrentProvider);
                     Services.Diagnostics.FolderRedrawProbe.End("grid hash+send", probe);
                 }
                 finally
                 {
-                    foreach (SkiaSharp.SKBitmap tile in tiles) tile?.Dispose();
+                    if (!handedOff)
+                    {
+                        foreach (SkiaSharp.SKBitmap tile in tiles) tile?.Dispose();
+                    }
                 }
 
                 // A folder change (opened, sub-folder, back) swaps the strip sessions; any other
@@ -3679,6 +3702,7 @@ public partial class LoupedeckLiveSController(
                 // Folder mode left — restore the configured page.
                 // One region write: it also clears the folder tiles from the gaps of a grid
                 // whose keys do not cover it completely.
+                wallpaperAnimation.ClearFolderOverlay();
                 if (!wallpaperAnimation.TryRedirectPageRedraw())
                     await device.DrawTouchGridRegion(config.CurrentTouchButtonPage.TouchButtons, config);
 
@@ -3851,7 +3875,7 @@ public partial class LoupedeckLiveSController(
     /// draw one by one (<see cref="ISegmentStripSession"/>) and which otherwise show the dial's
     /// override label and value. A folder that offers none of this keeps the black strip it always had.
     /// </summary>
-    private SkiaSharp.SKBitmap RenderFolderStrip(RotarySide side)
+    private SkiaSharp.SKBitmap RenderFolderStrip(RotarySide side, bool drawBackground = true)
     {
         var idx = SideIndex(side);
         var overrides = FolderStripOverrides(side);
@@ -3870,7 +3894,10 @@ public partial class LoupedeckLiveSController(
                 using var recording = new RecordedRender(StripWidth, StripHeight);
                 lock (SkiaRenderGate.Sync)
                 {
-                    BitmapHelper.DrawPluginStripBackground(recording.Canvas, config, side, StripWidth, StripHeight);
+                    if (drawBackground)
+                        BitmapHelper.DrawPluginStripBackground(recording.Canvas, config, side, StripWidth, StripHeight);
+                    else
+                        recording.Canvas.Clear(SkiaSharp.SKColors.Transparent);
 
                     var rc = new SkiaRenderCanvas(recording.Canvas, StripWidth, StripHeight);
                     if (session.RenderStrip(rc))
@@ -3890,14 +3917,13 @@ public partial class LoupedeckLiveSController(
         var segments = session as ISegmentStripSession;
         if (segments == null && labels.All(string.IsNullOrWhiteSpace) && values.All(v => !v.HasValue))
         {
-            var blank = new SkiaSharp.SKBitmap(StripWidth, StripHeight);
-            using (var canvas = new SkiaSharp.SKCanvas(blank))
-                canvas.Clear(SkiaSharp.SKColors.Black);
-            return blank;
+            return BitmapHelper.RenderRotaryStrip(overrides.Length, i => labels[i], config, StripWidth, StripHeight,
+                side, drawBackground: drawBackground);
         }
 
         return BitmapHelper.RenderRotaryStrip(overrides.Length, i => labels[i], config, StripWidth, StripHeight,
-            side, segments == null ? null : (i, rc) => segments.RenderSegment(i, rc), i => values[i]);
+            side, segments == null ? null : (i, rc) => segments.RenderSegment(i, rc), i => values[i],
+            drawBackground);
     }
 
     private void OnTouchLayoutChanged()
@@ -4731,8 +4757,7 @@ public partial class LoupedeckLiveSController(
                     break;
 
                 case nameof(LoupedeckConfig.ScreenButtonsBrightness):
-                    if (folderNav.CurrentProvider is SettingsFolderProvider)
-                        _screenButtonWake.PreviewDimLevel(config.EffectiveScreenButtonsBrightness, Environment.TickCount64);
+                    _screenButtonWake.PreviewDimLevel(config.EffectiveScreenButtonsBrightness, Environment.TickCount64);
                     BitmapHelper.SetScreenButtonOpacity(_screenButtonWake.Displayed);
                     InvalidateRenderedTouchButtons();
                     if (folderNav.IsActive)
