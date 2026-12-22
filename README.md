@@ -1,4 +1,4 @@
-# LoupixDeck
+# Home Deck
 
 [![.NET Release](https://github.com/RadiatorTwo/LoupixDeck/actions/workflows/release.yml/badge.svg)](https://github.com/RadiatorTwo/LoupixDeck/actions/workflows/release.yml)
 [![Windows](https://img.shields.io/badge/Windows-supported-0078D4?logo=windows)](https://github.com/RadiatorTwo/LoupixDeck/releases/latest)
@@ -8,11 +8,13 @@
 
 **An open-source control deck application for Loupedeck and Razer Stream Controller devices.**
 
+Home Deck is the product name of this fork. Existing LoupixDeck profiles, `.loupixprofile` packages, and the `.config/LoupixDeck` folder layout continue to load unchanged.
+
 Create custom touch pages, rotary controls, folders, macros and application-aware layouts on **Windows and Linux**—without the official vendor software. Experimental alpha builds are also available for **macOS**.
 
 Built with [Avalonia](https://avaloniaui.net/) and [.NET 10](https://dotnet.microsoft.com/).
 
-![LoupixDeck main window with a Razer Stream Controller](docs/screenshots/main.png)
+![Home Deck main window with a Razer Stream Controller](docs/screenshots/main.png)
 
 [**Download latest release**](https://github.com/RadiatorTwo/LoupixDeck/releases/latest) · [**Read the user manual**](docs/USER_MANUAL.md) · [**Report a bug**](https://github.com/RadiatorTwo/LoupixDeck/issues/new) · [**Plugin SDK**](https://github.com/RadiatorTwo/LoupixDeck.PluginSdk)
 
@@ -20,7 +22,7 @@ Built with [Avalonia](https://avaloniaui.net/) and [.NET 10](https://dotnet.micr
 
 ---
 
-## Why LoupixDeck?
+## Why Home Deck?
 
 - **Cross-platform:** native support for Windows and Linux, including SteamOS, plus experimental macOS builds
 - **Your layout, your way:** profiles, workspaces, pages, nested folders and per-page wallpapers
@@ -41,9 +43,9 @@ Built with [Avalonia](https://avaloniaui.net/) and [.NET 10](https://dotnet.micr
 | **Razer Stream Controller X** | ✅ Supported | 5×3 physical key grid |
 | **Loupedeck CT** | ✅ Supported | 4×3 touch grid, wheel display, 6 dials and additional buttons |
 
-The Stream Controller X has physical keys instead of a touchscreen; LoupixDeck maps each key to the corresponding display position and supports press-and-hold actions.
+The Stream Controller X has physical keys instead of a touchscreen; Home Deck maps each key to the corresponding display position and supports press-and-hold actions.
 
-Multiple devices can run in one LoupixDeck instance. Devices are separated by USB serial number and retain their own configuration.
+Multiple devices can run in one Home Deck instance. Devices are separated by USB serial number and retain their own configuration.
 
 ## Install
 
@@ -75,7 +77,7 @@ Run the installer as your normal user—do **not** prefix the command with `sudo
 curl -fsSL https://github.com/RadiatorTwo/LoupixDeck/releases/latest/download/install-loupixdeck.sh | bash
 ```
 
-The installer downloads the latest release, installs LoupixDeck, configures the required device permissions and creates an application-menu entry. Start it from your application menu or run:
+The installer downloads the latest release, installs Home Deck, configures the required device permissions and creates an application-menu entry. Start it from your application menu or run:
 
 ```bash
 loupixdeck
@@ -126,9 +128,9 @@ Download the disk image for your Mac from the latest release:
 | `LoupixDeck-osx-arm64.dmg` | Apple Silicon (M1 and later) |
 | `LoupixDeck-osx-x64.dmg` | Intel Macs |
 
-Open the disk image and drag LoupixDeck into your **Applications** folder.
+Open the disk image and drag Home Deck into your **Applications** folder.
 
-Macros and direct keyboard/mouse input need the **Accessibility** permission. LoupixDeck asks for it on first use; you can also grant it under **System Settings → Privacy & Security → Accessibility**. Without this permission, macOS silently discards the injected input.
+Macros and direct keyboard/mouse input need the **Accessibility** permission. Home Deck asks for it on first use; you can also grant it under **System Settings → Privacy & Security → Accessibility**. Without this permission, macOS silently discards the injected input.
 
 [**Download for macOS**](https://github.com/RadiatorTwo/LoupixDeck/releases/latest)
 
@@ -136,14 +138,14 @@ macOS builds are sponsored by [**Web Engineer**](https://www.web-engineer.co.uk/
 
 ## First steps
 
-1. Connect a supported device and start LoupixDeck.
+1. Connect a supported device and start Home Deck.
 2. Open the **Apps and Commands** panel from the top-left corner.
 3. Drag an application or command onto a button—or select a control and double-click the item.
 4. Select a button to customize its image, text, symbol, actions and states.
 5. Add profiles, workspaces, pages and folders as your setup grows.
 6. Press **Plugins** in the header, then choose **Plugin Store** to install integrations.
 
-LoupixDeck can also start with no device connected. It opens the main window without asking for a model and waits for a supported deck to be plugged in.
+Home Deck can also start with no device connected. It opens the main window without asking for a model and waits for a supported deck to be plugged in.
 
 On a fresh installation, a template picker opens when the first device connects. Later, use **New profile from template…** in the profile menu or the **Import** menu under **Settings → Profiles & Workspaces**. Templates add a new profile, enable their required plugins for the device, and offer the Plugin Store for missing ones. See [Profile templates](docs/USER_MANUAL.md#profile-templates) for setup details.
 
@@ -203,7 +205,7 @@ For simpler actions, buttons and dials can directly send mouse clicks, scrolling
 
 ### Application-aware layouts
 
-LoupixDeck can automatically switch pages when the foreground application changes. Rules can match the process name and, optionally, part of the window title.
+Home Deck can automatically switch pages when the foreground application changes. Rules can match the process name and, optionally, part of the window title.
 
 | Platform | Status |
 | --- | --- |
@@ -283,7 +285,7 @@ Want to create a plugin?
 
 Export a complete profile, a workspace or a single page from the row menus under **Settings → Profiles & Workspaces** or **Settings → Pages**; profile and workspace exports plus **Import Package…** are also available from the main-window header menus. Profile and workspace packages include their custom folders and, optionally, the pages of a master's companions.
 
-Before importing, LoupixDeck shows missing plugins and commands, device compatibility warnings and macro-name conflicts. You can add the package as a copy or replace an existing item; replacement can automatically create a backup first.
+Before importing, Home Deck shows missing plugins and commands, device compatibility warnings and macro-name conflicts. You can add the package as a copy or replace an existing item; replacement can automatically create a backup first.
 
 The `.loupixprofile` format is a regular ZIP archive containing only the required configuration, macros and assets.
 
@@ -299,7 +301,7 @@ From v1.68, newly assigned or edited commands retain parameter values separately
 
 ## CLI and automation
 
-Start the LoupixDeck executable again while the application is running to send it a command:
+Start the Home Deck executable again while the application is running to send it a command:
 
 ```bash
 # Linux and macOS (on macOS the executable is
@@ -327,7 +329,7 @@ Start the LoupixDeck executable again while the application is running to send i
 | macOS | Unix domain socket `$TMPDIR/loupixdeck_app.sock` (the per-user `/var/folders/…/T/` directory) |
 | Windows | Named pipe `LoupixDeck_Pipe` |
 
-Only the user running LoupixDeck can connect to the socket. Scripts can call the executable as above, or write to the socket directly: one UTF-8 command per connection, answered with a single text reply.
+Only the user running Home Deck can connect to the socket. Scripts can call the executable as above, or write to the socket directly: one UTF-8 command per connection, answered with a single text reply.
 
 ```bash
 printf 'nextpage' | nc -U "$XDG_RUNTIME_DIR/loupixdeck_app.sock"   # Linux
@@ -452,7 +454,7 @@ Enable managed crash logging:
 ./LoupixDeck --crashlog
 ```
 
-Logs are written to the LoupixDeck user configuration directory. For very noisy first-chance exception logging, use `--firstchance`. Native crashes require the .NET minidump environment variables instead.
+Logs are written to the Home Deck user configuration directory. For very noisy first-chance exception logging, use `--firstchance`. Native crashes require the .NET minidump environment variables instead.
 
 On Linux, run **Settings → Diagnostics** first for device access, udev, `uinput`, input-recording, D-Bus, Plugin Store and installation checks. Individual checks and categories can be rerun after applying a suggested fix.
 
@@ -463,7 +465,7 @@ For setup and usage help, check the [User Manual](docs/USER_MANUAL.md) or [open 
 
 The optional [Interception](https://github.com/oblitum/Interception) driver can inject keyboard and mouse input at driver level for applications that read raw input.
 
-- It is not bundled with LoupixDeck.
+- It is not bundled with Home Deck.
 - It is downloaded only when installed from Settings.
 - It is free for non-commercial use; commercial use requires a separate license from its author.
 - Without it, macros use the standard Windows `SendInput` backend.
@@ -478,7 +480,7 @@ Please read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting a change. If yo
 
 ## Project status
 
-LoupixDeck is actively developed and suitable for daily use on all devices listed above. macOS support is an experimental alpha.
+Home Deck is actively developed and suitable for daily use on all devices listed above. macOS support is an experimental alpha.
 
 ## Credits
 
@@ -486,7 +488,7 @@ macOS builds are sponsored by [**Web Engineer**](https://www.web-engineer.co.uk/
 
 ## License
 
-LoupixDeck is available under the [MIT License](LICENSE). Third-party components remain subject to their own licenses.
+Home Deck is available under the [MIT License](LICENSE). Third-party components remain subject to their own licenses.
 
 The Loupedeck profile import is a C# port of [loupedeck-to-loupixdeck](https://github.com/Vencite/loupedeck-to-loupixdeck) by Vencite, used under the MIT License (Copyright (c) 2026 Vencite).
 

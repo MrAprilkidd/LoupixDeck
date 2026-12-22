@@ -1,10 +1,10 @@
-# LoupixDeck User Manual
+# Home Deck User Manual
 
-This manual covers LoupixDeck v1.68.0 for regular users. Plugins release independently, so their command names and available features can differ by installed version.
+This manual covers Home Deck v1.68.0 for regular users. Plugins release independently, so their command names and available features can differ by installed version.
 
 ## Index
 
-1. [What LoupixDeck Is](#what-loupixdeck-is)
+1. [What Home Deck Is](#what-home-deck-is)
 2. [Supported Devices](#supported-devices)
 3. [Install and Start](#install-and-start)
 4. [First Launch](#first-launch)
@@ -33,11 +33,11 @@ This manual covers LoupixDeck v1.68.0 for regular users. Plugins release indepen
 27. [Troubleshooting](#troubleshooting)
 28. [Notes and Limitations](#notes-and-limitations)
 
-## What LoupixDeck Is
+## What Home Deck Is
 
-LoupixDeck is an open-source control deck app for Loupedeck and Razer Stream Controller devices. It lets you build profiles, workspaces, and pages of touch buttons, assign commands to knobs and physical buttons, create macros, display dynamic values, and connect to apps such as OBS, audio devices, lighting tools, monitoring tools, and Spotify Premium.
+Home Deck is an open-source control deck app for Loupedeck and Razer Stream Controller devices. It lets you build profiles, workspaces, and pages of touch buttons, assign commands to knobs and physical buttons, create macros, display dynamic values, and connect to apps such as OBS, audio devices, lighting tools, monitoring tools, and Spotify Premium.
 
-You do not need the official Loupedeck application to use LoupixDeck.
+You do not need the official Loupedeck application to use Home Deck.
 
 ## Supported Devices
 
@@ -74,10 +74,10 @@ For most users, use the installer:
 2. Run the installer.
 3. Choose the install location.
 4. Choose whether to create Start menu and desktop shortcuts.
-5. Choose whether LoupixDeck should start with Windows by enabling `Start on system startup`.
-6. Choose whether to launch LoupixDeck when setup finishes.
+5. Choose whether Home Deck should start with Windows by enabling `Start on system startup`.
+6. Choose whether to launch Home Deck when setup finishes.
 
-The installer is self-contained, so you do not need to install the .NET runtime separately. LoupixDeck v1.22.0 and later run on .NET 10 internally; only people building the app from source need the .NET 10 SDK.
+The installer is self-contained, so you do not need to install the .NET runtime separately. Home Deck v1.22.0 and later run on .NET 10 internally; only people building the app from source need the .NET 10 SDK.
 
 If you prefer the portable build:
 
@@ -87,13 +87,13 @@ If you prefer the portable build:
 
 ### Updating, Repairing, and Uninstalling on Windows
 
-If LoupixDeck is already installed, the Windows setup detects the existing installation and shows the installed and available versions. You can update in place while preserving your settings, or repair a damaged installation.
+If Home Deck is already installed, the Windows setup detects the existing installation and shows the installed and available versions. You can update in place while preserving your settings, or repair a damaged installation.
 
-The updater can install in place even when the installation folder was held open by a shell command. Shell commands now run from your home directory, so programs started by them should not lock the LoupixDeck installation folder. If an update still cannot proceed, the error identifies the program that must be closed. The installer and app use matching SkiaSharp builds; if the app cannot start, Windows now shows the startup error instead of closing silently.
+The updater can install in place even when the installation folder was held open by a shell command. Shell commands now run from your home directory, so programs started by them should not lock the Home Deck installation folder. If an update still cannot proceed, the error identifies the program that must be closed. The installer and app use matching SkiaSharp builds; if the app cannot start, Windows now shows the startup error instead of closing silently.
 
-The installer can register LoupixDeck to start with Windows using the `Start on system startup` checkbox. In v1.12.1 and later, you can also change this after installation from `Settings > General > Start with Windows` inside LoupixDeck.
+The installer can register Home Deck to start with Windows using the `Start on system startup` checkbox. In v1.12.1 and later, you can also change this after installation from `Settings > General > Start with Windows` inside Home Deck.
 
-LoupixDeck also registers an uninstaller in Windows `Installed apps`. Uninstalling removes the program, shortcuts, and registry entries. Your configuration and plugins are kept by default, so reinstalling later should preserve your layouts and integrations.
+Home Deck also registers an uninstaller in Windows `Installed apps`. Uninstalling removes the program, shortcuts, and registry entries. Your configuration and plugins are kept by default, so reinstalling later should preserve your layouts and integrations.
 
 ### Linux
 
@@ -113,7 +113,7 @@ When upgrading from a pre-v1.28 release, the Linux installer moves previously bu
 
 #### SteamOS
 
-In Desktop Mode, open Konsole and run the same installer command shown above as your normal user, without `sudo`. SteamOS replaces its read-only system image during system updates, so LoupixDeck is installed inside your home folder instead of under `/usr/local`:
+In Desktop Mode, open Konsole and run the same installer command shown above as your normal user, without `sudo`. SteamOS replaces its read-only system image during system updates, so Home Deck is installed inside your home folder instead of under `/usr/local`:
 
 - Application: `~/.local/lib/loupixdeck`
 - Command-line launcher: `~/.local/bin/loupixdeck`
@@ -121,7 +121,7 @@ In Desktop Mode, open Konsole and run the same installer command shown above as 
 
 The app files stay owned by your user. Only the device-permission rule requires administrator rights. The installer writes `/etc/udev/rules.d/99-loupixdeck.rules` and adds it to the SteamOS keep list at `/etc/atomic-update.conf.d/loupixdeck.conf`, so a SteamOS update does not remove the device permissions. Other systems that provide the same keep-list directory receive this protection as well. If your SteamOS user does not have a password yet, run `passwd` before the installer so `sudo` can create the rule.
 
-The home-folder installation is recognized by LoupixDeck's in-app updater and updates in the same way as the normal Linux script installation. A Flatpak is not provided because its sandbox would block device access, input simulation, application launching, and many plugins.
+The home-folder installation is recognized by Home Deck's in-app updater and updates in the same way as the normal Linux script installation. A Flatpak is not provided because its sandbox would block device access, input simulation, application launching, and many plugins.
 
 To compile and install the current `master` branch instead of downloading a release, first download the script and pass `--from-source`:
 
@@ -130,23 +130,23 @@ curl -fsSLO https://raw.githubusercontent.com/RadiatorTwo/LoupixDeck/master/inst
 bash install-loupixdeck.sh --from-source
 ```
 
-This mode requires Git and the .NET 10 SDK. It builds LoupixDeck and the Plugin SDK; plugins are installed separately from the in-app Plugin Store. Without `--from-source`, the script retains its normal release-download behavior.
+This mode requires Git and the .NET 10 SDK. It builds Home Deck and the Plugin SDK; plugins are installed separately from the in-app Plugin Store. Without `--from-source`, the script retains its normal release-download behavior.
 
-Add `--restart` to close a running LoupixDeck cleanly before replacing its files and start it again afterwards:
+Add `--restart` to close a running Home Deck cleanly before replacing its files and start it again afterwards:
 
 ```bash
 bash install-loupixdeck.sh --restart
 ```
 
-The in-app Linux updater uses this option automatically. If the update is cancelled or fails while the previous installation is still available, the script starts that version again so LoupixDeck is not left closed. The installer supports `doas` as well as `sudo` for the steps that need administrator rights.
+The in-app Linux updater uses this option automatically. If the update is cancelled or fails while the previous installation is still available, the script starts that version again so Home Deck is not left closed. The installer supports `doas` as well as `sudo` for the steps that need administrator rights.
 
 ### macOS (experimental alpha)
 
-macOS support is experimental and may have missing features or rough edges. Download `LoupixDeck-osx-arm64.dmg` for Apple Silicon or `LoupixDeck-osx-x64.dmg` for an Intel Mac, open the disk image, and drag LoupixDeck into **Applications**.
+macOS support is experimental and may have missing features or rough edges. Download `LoupixDeck-osx-arm64.dmg` for Apple Silicon or `LoupixDeck-osx-x64.dmg` for an Intel Mac, open the disk image, and drag Home Deck into **Applications**.
 
-Keyboard and mouse actions require **System Settings > Privacy & Security > Accessibility** permission for LoupixDeck. The app asks on first use; without permission, macOS discards injected input. Recorded shortcuts display **⌘** and **⌥**, while saved assignments retain their existing identifiers.
+Keyboard and mouse actions require **System Settings > Privacy & Security > Accessibility** permission for Home Deck. The app asks on first use; without permission, macOS discards injected input. Recorded shortcuts display **⌘** and **⌥**, while saved assignments retain their existing identifiers.
 
-Devices can be plugged in or removed while the app runs. Compatible platform-independent and macOS plugin packages are available in the Plugin Store. Use **Open release page** in the updater to download an update; if opening the browser fails, the dialog keeps the link visible for copying. The macOS application menu provides **About LoupixDeck** and **Quit**.
+Devices can be plugged in or removed while the app runs. Compatible platform-independent and macOS plugin packages are available in the Plugin Store. Use **Open release page** in the updater to download an update; if opening the browser fails, the dialog keeps the link visible for copying. The macOS application menu provides **About Home Deck** and **Quit**.
 
 ### Trying a virtual device
 
@@ -164,11 +164,11 @@ It works in release builds alongside real connected devices and saves to `config
 
 ### Update notifications
 
-LoupixDeck checks GitHub for a newer stable release shortly after it starts. The check runs in the background: no network connection, a timeout or a GitHub rate limit never delays startup or opens an error dialog; the result only goes to the log. Pre-releases and drafts are never offered.
+Home Deck checks GitHub for a newer stable release shortly after it starts. The check runs in the background: no network connection, a timeout or a GitHub rate limit never delays startup or opens an error dialog; the result only goes to the log. Pre-releases and drafts are never offered.
 
 When a new version exists, a short hint appears below the profile and workspace bar. If the window is minimized or in the tray, the operating system shows a notification instead. **Details** opens the update dialog with the release notes of every version between the installed and the latest one:
 
-- **Update now** downloads the installer, checks it against the SHA-256 checksum GitHub publishes for the release file and only then starts it. On Windows the setup wizard opens; it closes LoupixDeck, installs the update and can start it again. On Linux, installs made with `install-loupixdeck.sh`—including the SteamOS home-folder install—run the script for the new version in a terminal window, where it asks for your password, closes LoupixDeck, installs and restarts it. If the update is cancelled or fails before replacement completes, the previous installation is started again when it is still available.
+- **Update now** downloads the installer, checks it against the SHA-256 checksum GitHub publishes for the release file and only then starts it. On Windows the setup wizard opens; it closes Home Deck, installs the update and can start it again. On Linux, installs made with `install-loupixdeck.sh`—including the SteamOS home-folder install—run the script for the new version in a terminal window, where it asks for your password, closes Home Deck, installs and restarts it. If the update is cancelled or fails before replacement completes, the previous installation is started again when it is still available.
 - **Later** closes the dialog and keeps the hint.
 - **Skip this version** hides the hint until the next release comes out.
 
@@ -176,7 +176,7 @@ Installations that cannot update themselves (the portable Windows zip, package-m
 
 Turn the automatic check off under `Settings > General > Check for updates automatically`. **Check for updates** in the About dialog always works, even with the automatic check off, and also reports a version you skipped.
 
-If a release has been published before its installer finishes uploading, the update dialog reports that it is not ready. LoupixDeck checks again every five minutes for up to an hour.
+If a release has been published before its installer finishes uploading, the update dialog reports that it is not ready. Home Deck checks again every five minutes for up to an hour.
 
 Before updating to v1.68.0 or later, keep a copy of your configuration folder. Editing commands can save them in a format older versions cannot read. See [Returning to a version before v1.68](#returning-to-a-version-before-v168) before downgrading.
 
@@ -186,19 +186,19 @@ Current releases reuse images and buffers, scale decoded GIF/WebP frames to the 
 
 ## First Launch
 
-On start, LoupixDeck opens the main window first and brings supported USB devices online in the background. There is no separate splash screen. A connected device joins the window as soon as its link is ready; only devices whose links are ready appear in the device selector.
+On start, Home Deck opens the main window first and brings supported USB devices online in the background. There is no separate splash screen. A connected device joins the window as soon as its link is ready; only devices whose links are ready appear in the device selector.
 
-Starting with no device connected no longer opens a setup question. Even on a first start with no saved device, LoupixDeck opens the empty main window and waits for hot plug instead of asking you to choose a model. Update checks do not wait for hardware initialization. A device-less start also no longer leaves the About dialog, the Plugins window, and the update dialog unusable for the rest of the session: if no saved device context exists yet, plugging in the first device enables them without an app restart.
+Starting with no device connected no longer opens a setup question. Even on a first start with no saved device, Home Deck opens the empty main window and waits for hot plug instead of asking you to choose a model. Update checks do not wait for hardware initialization. A device-less start also no longer leaves the About dialog, the Plugins window, and the update dialog unusable for the rest of the session: if no saved device context exists yet, plugging in the first device enables them without an app restart.
 
 When several devices connect during startup, the first one that becomes available stays selected while the others join the selector. A later connection no longer takes the editor away from the device you are using.
 
 On a fresh installation, the profile-template picker opens when the first device becomes available. Choose a template to get a working example, or cancel and build your own layout. Existing installations are not prompted. See [Profile templates](#profile-templates) for the templates and their setup requirements.
 
-If no device is ready, the device area shows `No device connected` instead of empty profile and workspace selectors. Plug a supported deck in over USB and LoupixDeck picks it up automatically. If the deck is already plugged in, the vendor software or another program may still be holding its serial port. LoupixDeck retries a busy port with backoff and adds the device when the port becomes available, without requiring an app restart. Device actions stay disabled in the meantime, while `Quit` remains available. Starting minimized also works when no device is ready yet.
+If no device is ready, the device area shows `No device connected` instead of empty profile and workspace selectors. Plug a supported deck in over USB and Home Deck picks it up automatically. If the deck is already plugged in, the vendor software or another program may still be holding its serial port. Home Deck retries a busy port with backoff and adds the device when the port becomes available, without requiring an app restart. Device actions stay disabled in the meantime, while `Quit` remains available. Starting minimized also works when no device is ready yet.
 
-When the computer wakes from sleep or standby, LoupixDeck rebuilds the device connection and sends the current state again. Brightness, LED colours, the active touch page, and side-strip content are restored. The same state refresh happens after automatic reconnect or after you press `Reconnect` in `Settings > General`, so the display should not remain black after the link returns.
+When the computer wakes from sleep or standby, Home Deck rebuilds the device connection and sends the current state again. Brightness, LED colours, the active touch page, and side-strip content are restored. The same state refresh happens after automatic reconnect or after you press `Reconnect` in `Settings > General`, so the display should not remain black after the link returns.
 
-This also covers Modern Standby, hibernate, hybrid sleep, and Fast Startup, even when Windows does not report a normal resume event. After a wake, LoupixDeck keeps retrying the rebuilt connection for up to 30 seconds and retries repaint requests that have not reached the hardware. If you turned the device off yourself, it stays off rather than being switched back on by resume recovery.
+This also covers Modern Standby, hibernate, hybrid sleep, and Fast Startup, even when Windows does not report a normal resume event. After a wake, Home Deck keeps retrying the rebuilt connection for up to 30 seconds and retries repaint requests that have not reached the hardware. If you turned the device off yourself, it stays off rather than being switched back on by resume recovery.
 
 If the app cannot talk to the device:
 
@@ -218,7 +218,7 @@ The main window is a live editor for your connected device.
 - Open the left apps and commands panel or the right Folders panel from the header.
 - Use the header buttons for `Settings`, `Macros`, `Plugins`, and `About`. For a selected virtual device, its button reopens the simulator. The Plugins window remains available even when no device is connected.
 - On Windows and Linux, the header's `Quit` button asks before exiting. On macOS, use Quit in the application or menu-bar menu instead.
-- On macOS the Dock icon is only shown while the window is open. Closing the window hides it to the menu bar, where the LoupixDeck icon's menu offers `Show` to bring it back and `Quit` to exit.
+- On macOS the Dock icon is only shown while the window is open. Closing the window hides it to the menu bar, where the Home Deck icon's menu offers `Show` to bring it back and `Quit` to exit.
 
 The header contains `DEVICE`, `PROFILE`, and `WORKSPACE` selectors alongside the action buttons. If only one device is connected, the device selector is hidden. The selectors move onto a second row when the window is too narrow. Settings, Macros, Plugins, and About have their own header buttons.
 
@@ -270,13 +270,13 @@ Linux app icons are resolved through the selected icon theme, its inherited them
 
 After assigning an app from the picker or Apps panel, edit its `Launch Application` command and tick `Single Instance`. If a matching application window is already open, the button brings it to the front. Pressing the button while that window has focus does nothing. With the option off, each press launches the target as before; existing buttons keep this behavior.
 
-`Process Name` identifies the application to find. The picker fills it with the program behind a Steam/Epic link, a desktop entry's executable, or a Flatpak id. It also resolves launcher scripts and symlinks where possible. You can correct it if the guessed name does not match the running app. Leaving it empty asks LoupixDeck to derive the name when the button runs; launcher URIs may need an explicit name. If no name can be derived, the target is launched without a single-instance check.
+`Process Name` identifies the application to find. The picker fills it with the program behind a Steam/Epic link, a desktop entry's executable, or a Flatpak id. It also resolves launcher scripts and symlinks where possible. You can correct it if the guessed name does not match the running app. Leaving it empty asks Home Deck to derive the name when the button runs; launcher URIs may need an explicit name. If no name can be derived, the target is launched without a single-instance check.
 
-Window activation works on Windows and macOS. On Linux it uses compositor support on Hyprland, sway, niri, COSMIC, and KDE Plasma Wayland, or X11/XWayland. GNOME Wayland uses the **Activate Window By Title** GNOME Shell extension; Device Doctor can offer to install or enable it, or re-enable user extensions. The most recently used matching window is raised. When a running app is found but the session cannot focus its window, LoupixDeck leaves it running without launching another copy. If the process has no window, for example a tray-only app, the launcher can run again to ask that app to show itself. GNOME window activation here is separate from Profile Rules, which still fall back to `xprop` on GNOME. On KDE Plasma Wayland, Profile Rules read the focused window from KWin.
+Window activation works on Windows and macOS. On Linux it uses compositor support on Hyprland, sway, niri, COSMIC, and KDE Plasma Wayland, or X11/XWayland. GNOME Wayland uses the **Activate Window By Title** GNOME Shell extension; Device Doctor can offer to install or enable it, or re-enable user extensions. The most recently used matching window is raised. When a running app is found but the session cannot focus its window, Home Deck leaves it running without launching another copy. If the process has no window, for example a tray-only app, the launcher can run again to ask that app to show itself. GNOME window activation here is separate from Profile Rules, which still fall back to `xprop` on GNOME. On KDE Plasma Wayland, Profile Rules read the focused window from KWin.
 
 ## Profiles and Workspaces
 
-LoupixDeck organises layouts as:
+Home Deck organises layouts as:
 
 `Device > Profile > Workspace > Pages`
 
@@ -297,7 +297,7 @@ Open `Settings > Profiles & Workspaces` to manage this structure, or use the `�
 - Activate a profile. It opens on that profile's Home workspace.
 - Open a workspace so the device shows it and the editor edits its pages.
 - Set a workspace as the profile's Home workspace.
-- Set the Default profile that opens when LoupixDeck starts.
+- Set the Default profile that opens when Home Deck starts.
 
 Drag the row handles to reorder profiles or workspaces. **Add profile** creates an empty profile; the **Import** menu offers templates, packages, Loupedeck profiles, and community profiles. Each profile/workspace row has a single action menu for its other operations.
 
@@ -322,13 +322,13 @@ Templates include themed page/folder wallpapers and matching side-display artwor
 
 The picker only offers templates whose required plugins are available on the current platform. On macOS, it no longer offers a Media template that depends on the Linux-only MPRIS plugin.
 
-Creating a template enables the plugins it uses for this device. If a required plugin is missing, LoupixDeck offers to open the Plugin Store; its assignments are already kept and enabled so they work after installation. Follow any **Restart required** message before expecting a staged plugin to run. This template workflow enables its required plugins deliberately; installing an unrelated plugin from the store still needs explicit enablement.
+Creating a template enables the plugins it uses for this device. If a required plugin is missing, Home Deck offers to open the Plugin Store; its assignments are already kept and enabled so they work after installation. Follow any **Restart required** message before expecting a staged plugin to run. This template workflow enables its required plugins deliberately; installing an unrelated plugin from the store still needs explicit enablement.
 
 The first-start picker can remove the untouched empty default profile when the template takes its place, and sets the new profile as the startup profile. A profile containing your own layout is kept.
 
 ## Companion Devices
 
-A companion group lets several connected decks share context without forcing them to show the same layout. Open `Settings > Companions`, create a group, choose one master, and add one or more companions. A device can belong to only one group. The page also shows which members are connected; identical devices that cannot report a usable serial number cannot be placed in a group when LoupixDeck cannot tell them apart.
+A companion group lets several connected decks share context without forcing them to show the same layout. Open `Settings > Companions`, create a group, choose one master, and add one or more companions. A device can belong to only one group. The page also shows which members are connected; identical devices that cannot report a usable serial number cannot be placed in a group when Home Deck cannot tell them apart.
 
 The master owns the group's profiles, workspaces, and custom folders. A companion follows the master's profile and workspace changes—whether they come from the header, commands, or Profile Rules—but keeps its own regular touch pages, rotary pages, and round LED-button assignments inside that shared structure. Its original profiles are put aside while following and return when it leaves or the group is stopped.
 
@@ -341,7 +341,7 @@ Each group offers two optional navigation controls:
 
 **Follow master page backgrounds** is a separate option, off by default. It follows the master's background, including video, side backgrounds, and an empty background. Turning it off, pausing the group, or losing the master restores the companion's own background.
 
-The `Companions` command group is available on a master. It can move a particular companion to its next, previous, or named touch/rotary page; show every companion's start pages; change page-follow mode; pause or resume the group; and resync it. A pause lets companions switch profile and workspace independently until the group is resumed or LoupixDeck restarts. Resync rebuilds their shared structure from the master and applies its current context again.
+The `Companions` command group is available on a master. It can move a particular companion to its next, previous, or named touch/rotary page; show every companion's start pages; change page-follow mode; pause or resume the group; and resync it. A pause lets companions switch profile and workspace independently until the group is resumed or Home Deck restarts. Resync rebuilds their shared structure from the master and applies its current context again.
 
 Use the device picker's pause/resume control for a temporary pause; its hint identifies the master. **Stop group** persists across restarts and gives companions their own profiles again. **Start group** restores the existing mirrored structure. The master's `Companion.StopGroup`, `Companion.StartGroup`, and `Companion.ToggleStop` commands also work while the group is stopped.
 
@@ -355,7 +355,7 @@ You can move layouts between machines or devices with a `.loupixprofile` package
 
 Every export opens a dialog where you can add a description and edit or browse for the output file. The dialog suggests a file name and remembers the folder used by the last successful export. The package includes the selected layout, its custom folders, images, and referenced macros, so the receiving machine does not need those assets prepared in advance. A whole-profile export also includes that profile's round LED-button commands and colours.
 
-To use a package on another machine, choose the package option in **Import** under `Settings > Profiles & Workspaces`, or use either main-window header menu, then select the `.loupixprofile` file. LoupixDeck shows the package description and a preview before changing anything. Review:
+To use a package on another machine, choose the package option in **Import** under `Settings > Profiles & Workspaces`, or use either main-window header menu, then select the `.loupixprofile` file. Home Deck shows the package description and a preview before changing anything. Review:
 
 - Whether the package came from a different device type or model.
 - Which plugins the layout needs and whether they are installed or enabled for this device.
@@ -367,7 +367,7 @@ You can import as a copy, which adds a new profile or inserts a workspace/page i
 
 The package is deliberately layout-focused. Enabled plugins, Profile Rules, app bindings, and the screensaver clip are device-wide settings and do not travel with the package. Check those settings separately on the receiving machine.
 
-Profiles exported by v1.25.0 and later carry their LED-button row. When an older package has no such row, LoupixDeck creates the device's normal default LED buttons during import.
+Profiles exported by v1.25.0 and later carry their LED-button row. When an older package has no such row, Home Deck creates the device's normal default LED buttons during import.
 
 When a master exports a whole profile or workspace, the export dialog offers **Include the companions' own pages** if its companions have content there. This adds their touch/rotary pages and—for a profile—their LED buttons. Shared folders are already included with the master's layout. Import remaps companion targets to the selected local devices. Packages also find macros and plugin dependencies used only by rotary commands or dynamic-text layers.
 
@@ -383,9 +383,9 @@ For a profile exported from the Logitech/Loupedeck software, use **Import Louped
 
 The importer brings over workspaces, touch pages, dial pages, round buttons, readable icons, and captions. On the Razer Stream Controller, dial pages are split into left/right columns with their icons on the side strips. Controls that do not fit on the target device move to additional pages at the end of their workspace.
 
-Final Cut Pro shortcuts and supported dial actions convert to commands from the macOS **Final Cut Pro** plugin. It resolves shortcuts from Final Cut Pro's active command set, so remapping there applies without restarting LoupixDeck. The import preview offers the Store if the plugin is missing; unsupported colour wheels, 360° controls, and inspector actions remain marked as not imported. Keyboard imports use the portable `CtrlOrCmd` modifier where appropriate.
+Final Cut Pro shortcuts and supported dial actions convert to commands from the macOS **Final Cut Pro** plugin. It resolves shortcuts from Final Cut Pro's active command set, so remapping there applies without restarting Home Deck. The import preview offers the Store if the plugin is missing; unsupported colour wheels, 360° controls, and inspector actions remain marked as not imported. Keyboard imports use the portable `CtrlOrCmd` modifier where appropriate.
 
-Supported conversions include keyboard shortcuts, typed text, multi-actions as command chains, page/workspace navigation, application launches, mouse clicks and scrolling, media/volume actions, audio-output switching, application-volume dials, OBS scenes, and supported Home Assistant, Spotify, and OBS plugin actions. A **Go back** action converts only when exactly one key opens that page; LoupixDeck does not keep page history.
+Supported conversions include keyboard shortcuts, typed text, multi-actions as command chains, page/workspace navigation, application launches, mouse clicks and scrolling, media/volume actions, audio-output switching, application-volume dials, OBS scenes, and supported Home Assistant, Spotify, and OBS plugin actions. A **Go back** action converts only when exactly one key opens that page; Home Deck does not keep page history.
 
 The preview names missing plugins and lists actions that cannot be converted, with reasons. You can select and copy that list. Unsupported touch keys retain their original readable icon with a red **Not imported** placeholder; unsupported dials and round buttons remain empty. Recreate these actions manually. On a Loupedeck CT, custom wheel pages become wheel modes: each page's turn and press actions become the mode's rotate-left, rotate-right and press commands, and the page name becomes the mode label. A workspace's wheel pages are copied to every touch page of that workspace, in their original order. Pages still holding Loupedeck's default clock are skipped, and wheel screen templates other than the clock are listed as not imported (the mode keeps the automatic layout). On devices without a wheel, wheel pages are not imported. Supported plugin assignments are retained and can work after you install and enable the named plugins.
 
@@ -393,9 +393,9 @@ When an application link is available, enable it to open the new profile when th
 
 ## Pages
 
-Pages belong to the active workspace. When you switch workspace, LoupixDeck switches to that workspace's own touch and rotary pages.
+Pages belong to the active workspace. When you switch workspace, Home Deck switches to that workspace's own touch and rotary pages.
 
-Inside a workspace, LoupixDeck uses separate page sets for touch buttons and rotary controls.
+Inside a workspace, Home Deck uses separate page sets for touch buttons and rotary controls.
 
 Touch pages contain the touch grid layout. Rotary pages contain knob actions. Some devices, such as the Razer Stream Controller, can have independent left and right rotary pages.
 
@@ -416,7 +416,7 @@ In the page-name context menu, **Copy page** copies the complete page. **Paste p
 
 `Settings > General` also lets you choose the startup touch page used when the current workspace opens.
 
-Page changes normally slide horizontally when triggered from the on-screen page buttons or page commands. In `Settings > General > Page switching`, turn off `Animate touch page transitions` or `Animate rotary page transitions` if you prefer instant page changes. LoupixDeck also falls back to an instant change when an animation is not possible, such as when the device is off, inside folders, on single-page sets, or on hardware without side displays.
+Page changes normally slide horizontally when triggered from the on-screen page buttons or page commands. In `Settings > General > Page switching`, turn off `Animate touch page transitions` or `Animate rotary page transitions` if you prefer instant page changes. Home Deck also falls back to an instant change when an animation is not possible, such as when the device is off, inside folders, on single-page sets, or on hardware without side displays.
 
 To use a button as a page switch, bind it to `Toggle Touch Page by number` (`System.TogglePage(<N>)`) instead of `Go to Touch Page by number`. The first press goes to page `N`; pressing it again while page `N` is shown goes back to the page you were on before, including a page an app-switching rule opened. If a custom folder is open on page `N`, the press closes it and shows the page instead. While a plugin menu is open the round buttons are off, so they don't toggle pages then. If there is no earlier page in the current workspace, the second press does nothing.
 
@@ -444,7 +444,7 @@ The folder panel header can hide the folder badge on keys for this workspace. Ex
 
 To copy a folder, right-click it and choose `Copy`. Use `Paste as subfolder` on a destination folder, or paste onto the workspace row to create a top-level copy. The copy includes its name, all pages, and all subfolders. Keys inside it are remapped to open the copied subfolders.
 
-You can paste into another workspace or device. The visible layout adapts to the destination's key count, while keys that do not fit remain saved. Copying a key that opens a folder also carries that folder with it: if the destination workspace lacks the folder, LoupixDeck creates a copy; if it already has it, the key links to that folder without duplicating it.
+You can paste into another workspace or device. The visible layout adapts to the destination's key count, while keys that do not fit remain saved. Copying a key that opens a folder also carries that folder with it: if the destination workspace lacks the folder, Home Deck creates a copy; if it already has it, the key links to that folder without duplicating it.
 
 Pasting keys, dials, or folders can ask once to enable their installed plugins for the destination device. Accept to enable them immediately. Declining still completes the paste, leaving those plugins disabled; it does not install a missing plugin.
 
@@ -464,7 +464,7 @@ Single-click a touch button to select it. Double-click it to open the touch butt
 
 Common button options:
 
-- `Run while device is off`: lets the button still run while the device display is blanked by LoupixDeck.
+- `Run while device is off`: lets the button still run while the device display is blanked by Home Deck.
 - `Vibration enabled`: enables feedback for that button.
 - `Pattern`: chooses the haptic/vibration pattern.
 - `Background`: draws the selected state's background color below its layers. Turn it off to leave the key bare, so the page wallpaper shows through.
@@ -497,7 +497,7 @@ In v1.14.0 and later, the main window supports faster editing for buttons and si
 - Hold `Ctrl` while dragging to copy instead of move or swap.
 - Press `Esc` while dragging to cancel the drag.
 
-The drop-target ring previews the action before you release the mouse: green means move, amber means swap, blue means copy, and red means the drop is not valid. If a paste or `Ctrl`-drag copy would overwrite a configured target, LoupixDeck asks for confirmation first.
+The drop-target ring previews the action before you release the mouse: green means move, amber means swap, blue means copy, and red means the drop is not valid. If a paste or `Ctrl`-drag copy would overwrite a configured target, Home Deck asks for confirmation first.
 
 Dropping a button onto a folder key offers **Move to folder**, **Copy to folder**, or **Swap**. A paste or `Ctrl`-drag offers copying into the folder or overwriting the folder-opening key. Inserting searches every folder page for the first free slot; a full folder is left unchanged. These edits can be undone.
 
@@ -555,7 +555,7 @@ The symbol picker has a source selector for **Curated**, **Material Design Icons
 
 To add your own icons, use the picker's add-folder button and select a folder containing SVG or image files. Its pack appears after the built-in sources. Subfolders are scanned recursively; SVG, PNG, JPEG, WebP, BMP, and ICO files are supported. ICO files can also be selected for ordinary image layers. Categories come from subfolders or optional per-icon JSON side files containing `categories` and `tags` arrays. Search matches the file name, folder, and tags.
 
-Selecting a pack icon copies it into LoupixDeck's asset store. Moving the source folder or removing the pack from the picker therefore does not break buttons already using it. Removing a pack only removes its registration; it leaves the source folder intact. Single-colour icons take the symbol tint and gradient, while multicolour icons keep their own colours. Change **Keep original colors** in the properties panel to override that choice.
+Selecting a pack icon copies it into Home Deck's asset store. Moving the source folder or removing the pack from the picker therefore does not break buttons already using it. Removing a pack only removes its registration; it leaves the source folder intact. Single-colour icons take the symbol tint and gradient, while multicolour icons keep their own colours. Change **Keep original colors** in the properties panel to override that choice.
 
 If a folder is missing, empty, or contains only icon fonts, the picker explains the problem. Use individual SVG or bitmap files rather than font-only packs. Large packs load thumbnails in the background while the picker is open.
 
@@ -563,7 +563,7 @@ If a folder is missing, empty, or contains only icon fonts, the picker explains 
 
 ### Plugin-provided button layouts
 
-Plugins can declare the initial layers for their commands, including icon-only, caption-only, custom layers, or no extra layers when the command draws the complete button itself. Assignment from the actions panel follows that layout. In the editor it is applied when adding the first command to a button with no layers yet. Plugin-supplied SVG and bitmap assets are copied into LoupixDeck, and the generated layers can be edited normally.
+Plugins can declare the initial layers for their commands, including icon-only, caption-only, custom layers, or no extra layers when the command draws the complete button itself. Assignment from the actions panel follows that layout. In the editor it is applied when adding the first command to a button with no layers yet. Plugin-supplied SVG and bitmap assets are copied into Home Deck, and the generated layers can be edited normally.
 
 Animated plugin commands appear immediately in the editor, and removing them clears their drawing. Moving or hiding a plugin layer is retained if its plugin is temporarily disabled or missing. Two keys with the same plugin command can keep separate state when the plugin uses the host's per-button identity, for example for independent paging tiles.
 
@@ -669,9 +669,9 @@ Older string assignments still load and remain unchanged until edited. Fields th
 
 The **Other Devices** group is available for every button type and can target another device's profile, workspace, or page, including saved devices currently offline. An inactive target does nothing. Selecting a workspace in a different profile activates that profile as well. A following companion's locked profiles and workspaces are omitted. The **Profiles** group also has **Last Profile** to return to the previous profile.
 
-`Open Website` accepts only `http://` and `https://` addresses and uses the system's default browser. If you omit the scheme, LoupixDeck adds `https://`. Other schemes are refused so the command cannot act as a general application launcher.
+`Open Website` accepts only `http://` and `https://` addresses and uses the system's default browser. If you omit the scheme, Home Deck adds `https://`. Other schemes are refused so the command cannot act as a general application launcher.
 
-Shell commands start in your home directory, not in the LoupixDeck installation folder. Use absolute paths when a command refers to a program or file in a particular location; relative paths are resolved from your home directory.
+Shell commands start in your home directory, not in the Home Deck installation folder. Use absolute paths when a command refers to a program or file in a particular location; relative paths are resolved from your home directory.
 
 The application picker in the touch editor lists manually added programs first. Use its **+** button if the scan missed an application. On Linux, application/file launches now handle paths containing spaces correctly.
 
@@ -732,7 +732,7 @@ The `Presets` submenu applies a related set of rotary gestures in one step. Buil
 
 Use `Save this dial as a preset…` to store the current dial under a name. User presets are shared across devices and profiles, appear in the main window's `Dial presets` panel, and can be renamed or deleted there. Built-in presets cannot be edited or removed. Applying a preset copies its commands to the dial; renaming or deleting that preset later does not change dials that already use it. Presets can be applied only to dials.
 
-An enabled plugin can contribute presets for its own commands. The quick menu and action panel group presets under **Built-in**, each plugin's name, and **Yours**. Plugin presets are read-only: you can apply one, but not edit, rename, or delete it. They are read again whenever a preset surface is built, so presets can appear or disappear with live plugin state or after a device is connected, without restarting LoupixDeck. Applying one still copies its commands once; the configured dial does not keep a link to the plugin preset.
+An enabled plugin can contribute presets for its own commands. The quick menu and action panel group presets under **Built-in**, each plugin's name, and **Yours**. Plugin presets are read-only: you can apply one, but not edit, rename, or delete it. They are read again whenever a preset surface is built, so presets can appear or disappear with live plugin state or after a device is connected, without restarting Home Deck. Applying one still copies its commands once; the configured dial does not keep a link to the plugin preset.
 
 Indicator layers and value text work on touch keys too. A plugin command that reports a value (a usage gauge, a level) can be drawn by the key's own layers: add an indicator layer with `+ Indicator`, or set a text layer's *Text source* to `Value` or `Value detail`. Such commands usually bring these layers along when you assign them, and you can restyle each one like any other layer. While the command reports no value, these layers draw nothing.
 
@@ -745,7 +745,7 @@ For devices with side strips, each knob can also have a strip label. On the Raze
 - `Tap zones` uses the layer canvas for static or animated content and independently assigned touch zones.
 - `Plugin override` lets you choose an installed plugin provider to draw the whole strip.
 
-A plugin override may be static or animated. Animated providers are paced by LoupixDeck's display scheduler per side. If a selected provider is unavailable, choose an installed provider again or switch back to `Dial labels` or `Tap zones`. Older versions called those modes `Segmented` and `FreeDraw`.
+A plugin override may be static or animated. Animated providers are paced by Home Deck's display scheduler per side. If a selected provider is unavailable, choose an installed provider again or switch back to `Dial labels` or `Tap zones`. Older versions called those modes `Segmented` and `FreeDraw`.
 
 In **Tap zones**, value/indicator layers follow the neighbouring top, middle, or bottom dial. **Text source > Dial label** shows that dial's label and is also the name of the label source on the CT wheel. The preview identifies the linked dial and warns when it has no rotation command. Controls that do not apply to the chosen strip mode are hidden.
 
@@ -853,7 +853,7 @@ Available step types include:
 | Key Down / Key Up | Holds or releases a key |
 | Delay | Waits for a number of milliseconds |
 | Mouse | Clicks, presses, releases, moves, or scrolls |
-| Command | Runs a LoupixDeck command |
+| Command | Runs a Home Deck command |
 | Set Variable | Stores a value for later use |
 | If / Else / End If | Runs steps conditionally |
 | Wait For | Waits until a condition becomes true, including until the triggering button is released |
@@ -879,7 +879,7 @@ The key is now held for exactly as long as you hold the button. To repeat someth
 This condition needs a real button press. When a macro is started another way, for example with the Test button in the editor, from a hotkey, or by a plugin, it counts as released and the wait continues immediately. A press whose release never arrives, for instance because the device was unplugged, counts as released after 30 seconds so no key can stay stuck.
 ### Key names
 
-Key Combination, Key Down and Key Up take key names joined with `+`, for example `Ctrl+Shift+Esc`. The easiest way to fill them in is the **Capture** button next to the field: press the keys and LoupixDeck writes them down for you.
+Key Combination, Key Down and Key Up take key names joined with `+`, for example `Ctrl+Shift+Esc`. The easiest way to fill them in is the **Capture** button next to the field: press the keys and Home Deck writes them down for you.
 
 A key can be named in two ways:
 
@@ -894,7 +894,7 @@ Media, volume, browser and launcher keys have names of their own: `PlayPause`, `
 
 ### Macro input backends
 
-On Windows, normal macros use `SendInput`. LoupixDeck can optionally use the Interception driver for applications that read raw input.
+On Windows, normal macros use `SendInput`. Home Deck can optionally use the Interception driver for applications that read raw input.
 
 With the standard Windows backend, the final key press of a combination and every release are sent as one batch. This prevents a modifier such as `Win` from remaining held when the shortcut brings an elevated window to the foreground.
 
@@ -938,7 +938,7 @@ The main wallpaper can be a still image or a video clip. Select the main panel i
 
 On devices with side displays, the main clip also covers those columns. A still wallpaper assigned directly to a side display remains on top of the video for that side. Side-display wallpaper slots accept still images, not separate video clips. Plugin strips, dial labels, and free-draw strips draw over a video wallpaper, and transparent areas of plugin strips reveal the page wallpaper.
 
-Video wallpapers need `ffmpeg` on your system `PATH`. If `ffmpeg` or the selected clip is unavailable, LoupixDeck keeps using the slot's still image and logs the problem once. Short looping clips that are at most 15 seconds long and fit within the 96 MB decoded-frame cache are decoded once for a seamless loop; longer or larger clips stream through `ffmpeg` instead.
+Video wallpapers need `ffmpeg` on your system `PATH`. If `ffmpeg` or the selected clip is unavailable, Home Deck keeps using the slot's still image and logs the problem once. Short looping clips that are at most 15 seconds long and fit within the 96 MB decoded-frame cache are decoded once for a seamless loop; longer or larger clips stream through `ffmpeg` instead.
 
 Buttons keep updating over the playing clip, including animated button layers. Playback pauses while a screensaver, plugin full-display takeover, folder, exclusive touch-grid renderer, or the device-off state owns the display. Switching to a page using the same clip keeps playback running; a different wallpaper changes the source. Page-name overlays no longer need repeated repaints over animation.
 
@@ -952,7 +952,7 @@ The Feedback page has:
 - Press shrink: an optional press animation, off by default.
 - Haptic: an enable toggle and one global effect picker.
 
-In current releases, haptics use LoupixDeck's software vibration pulse. Older config files still load, but the old delay, duration, second-step, and firmware haptic controls are no longer part of the settings page.
+In current releases, haptics use Home Deck's software vibration pulse. Older config files still load, but the old delay, duration, second-step, and firmware haptic controls are no longer part of the settings page.
 
 The effect picker labels **Long Buzz (11.5s)** with its actual duration. Once the device starts this effect, the host cannot stop it early.
 
@@ -979,7 +979,7 @@ Options include:
 - FPS limit.
 - Loop continuously (Video source).
 
-A **video** screensaver plays a clip you already have. LoupixDeck uses the `ffmpeg` package to take frames from that clip, and from a video wallpaper. Install `ffmpeg` and leave the `ffmpeg` command on your system `PATH`. If it is missing, the settings page shows a warning and the video does not play. A plugin is not required for your own clip.
+A **video** screensaver plays a clip you already have. Home Deck uses the `ffmpeg` package to take frames from that clip, and from a video wallpaper. Install `ffmpeg` and leave the `ffmpeg` command on your system `PATH`. If it is missing, the settings page shows a warning and the video does not play. A plugin is not required for your own clip.
 
 A **plugin** screensaver does not need `ffmpeg`. The plugin draws the frames itself. Choose it only when an installed plugin provides an animation. Notes:
 
@@ -1014,12 +1014,12 @@ If a rule leaves `Profile` empty, it keeps the current profile. If it leaves `Wo
 | Option | Behavior |
 | --- | --- |
 | Keep the current profile | The profile is not changed. Whatever the last matching rule activated stays active until another rule matches. This is the default. |
-| Return to the profile active before the rule | LoupixDeck goes back to the profile that was active before a rule first took over. |
-| Switch to a fixed fallback profile | LoupixDeck always activates the profile you pick in `Fallback profile`. |
+| Return to the profile active before the rule | Home Deck goes back to the profile that was active before a rule first took over. |
+| Switch to a fixed fallback profile | Home Deck always activates the profile you pick in `Fallback profile`. |
 
 The workspace and page are not restored separately; they follow the profile that gets activated.
 
-When you switch profile or workspace by hand, LoupixDeck pauses automatic switching until the foreground app changes. This prevents a rule from immediately pulling you back while you are deliberately working somewhere else.
+When you switch profile or workspace by hand, Home Deck pauses automatic switching until the foreground app changes. This prevents a rule from immediately pulling you back while you are deliberately working somewhere else.
 
 Companion page targets belong to the selected workspace and are applied after the master changes context. A companion does not evaluate a separate copy of the master's rules. If a saved target no longer exists, the rule editor marks it so you can choose another page or remove the target.
 
@@ -1027,7 +1027,7 @@ Process matching is case-insensitive, and a trailing `.exe` is ignored. On Linux
 
 ## Plugins and Integrations
 
-LoupixDeck v1.28.0 and later install integrations separately from the app. Open **Plugins** using its main-window header button. The separate window remains usable without a connected device. Its left rail switches between installed plugins and the Plugin Store and shows the installed count plus a badge when updates are pending.
+Home Deck v1.28.0 and later install integrations separately from the app. Open **Plugins** using its main-window header button. The separate window remains usable without a connected device. Its left rail switches between installed plugins and the Plugin Store and shows the installed count plus a badge when updates are pending.
 
 ### Plugin Store
 
@@ -1035,17 +1035,17 @@ Search the store or browse its two-column tile grid. Each tile shows the plugin'
 
 Plugins with updates or changes waiting for restart are grouped first, followed by other installed plugins and then plugins not yet installed. Installing, updating, adopting, or removing a plugin keeps the current list positions instead of moving the tile you just used. Opening Plugins while plugin updates are pending takes you straight to the Store, including when several updates are waiting.
 
-Use `Install`, `Update`, or `Remove` on a tile. Before an install or update starts, LoupixDeck shows that release's notes and waits for confirmation. It then displays download progress and verifies the package's SHA-256 checksum before opening the archive. A missing or mismatched checksum prevents installation, and `Cancel` stops a download in progress.
+Use `Install`, `Update`, or `Remove` on a tile. Before an install or update starts, Home Deck shows that release's notes and waits for confirmation. It then displays download progress and verifies the package's SHA-256 checksum before opening the archive. A missing or mismatched checksum prevents installation, and `Cancel` stops a download in progress.
 
-The store lists the plugins that ship a build for your operating system or a platform-independent one. It selects only releases whose `plugin.json` supports the current operating system and an SDK version provided by this LoupixDeck release. A plugin without a compatible release is labelled accordingly instead of being installed. Plugin releases are independent from LoupixDeck releases, so fixes can be delivered without updating the main app.
+The store lists the plugins that ship a build for your operating system or a platform-independent one. It selects only releases whose `plugin.json` supports the current operating system and an SDK version provided by this Home Deck release. A plugin without a compatible release is labelled accordingly instead of being installed. Plugin releases are independent from Home Deck releases, so fixes can be delivered without updating the main app.
 
 CPU architecture is checked too. A plugin limited to x64 is not offered on ARM64; an already installed incompatible copy remains listed as disabled with the reason. When a publisher provides separate x64/ARM64 packages, the Store selects the matching build and can replace a wrong-architecture installation with it. Voicemeeter is x64-only because of its native remote DLL.
 
 **Open project page** beside **Release notes** opens the plugin's repository. Details can use the catalogue's repository link when the plugin supplies none. Project links from plugin details and imported packages accept only HTTP(S) addresses.
 
-Installing a plugin does not enable it. Choose `Setup` to move to the installed-plugins page, select the device, and enable it explicitly. Its commands then appear in the side panel immediately, without restarting. The enabled state is saved as soon as it changes. Updating or removing a plugin also takes effect immediately when its files can be replaced safely. If the operating system has a loaded file locked, LoupixDeck stages the change, shows `Restart required`, and offers to restart before completing it on the next start. Updates preserve the plugin's `settings.json`.
+Installing a plugin does not enable it. Choose `Setup` to move to the installed-plugins page, select the device, and enable it explicitly. Its commands then appear in the side panel immediately, without restarting. The enabled state is saved as soon as it changes. Updating or removing a plugin also takes effect immediately when its files can be replaced safely. If the operating system has a loaded file locked, Home Deck stages the change, shows `Restart required`, and offers to restart before completing it on the next start. Updates preserve the plugin's `settings.json`.
 
-The store also offers `Adopt` when it recognizes a hand-copied plugin, making that installation store-managed. `Check for app update` appears when the available plugin needs a newer LoupixDeck release.
+The store also offers `Adopt` when it recognizes a hand-copied plugin, making that installation store-managed. `Check for app update` appears when the available plugin needs a newer Home Deck release.
 
 Published versions now come from the catalogue, so `Refresh` needs one request instead of querying every plugin's GitHub releases. If the current catalogue cannot be fetched, the store can use a cached copy, marks it as possibly outdated, and shows when it was saved. A missing catalogue path no longer leaves the page waiting indefinitely, and an entry without a usable release is shown as unavailable.
 
@@ -1053,7 +1053,7 @@ The background plugin-update check follows the main app's automatic update-check
 
 Plugins installed from a zip or copied into the user plugin folder still load. They are labelled `Manually installed`, and the store does not replace them automatically unless you choose `Adopt`. Use the installed-plugins page for manual installations and plugin-specific configuration.
 
-### Upgrading from an older LoupixDeck release
+### Upgrading from an older Home Deck release
 
 Plugins that came with a pre-v1.28 installation are retained, including their settings, and become manageable by the store. The Windows installer already keeps plugins in the per-user configuration directory. On Linux, `install-loupixdeck.sh` moves previously bundled copies from the application directory to `~/.config/LoupixDeck/plugins`; an existing user copy of the same or a newer version wins, and its settings are kept.
 
@@ -1063,7 +1063,7 @@ New v1.28 installations contain no bundled plugins. Install only the integration
 
 Removing a plugin does not erase its button, dial, physical-button, page-command, or macro assignments. Editors show the unresolved command as unavailable, and it starts working again after the owning plugin is installed and enabled. An unresolved command known to belong to a plugin is not treated as free-form shell text and is never executed as a shell command.
 
-After startup, LoupixDeck checks saved configuration for commands owned by catalogue plugins that are not installed. It offers to open the Plugin Store with the first missing plugin highlighted. Declining the offer is remembered for that plugin; the assignments themselves remain unchanged.
+After startup, Home Deck checks saved configuration for commands owned by catalogue plugins that are not installed. It offers to open the Plugin Store with the first missing plugin highlighted. Declining the offer is remembered for that plugin; the assignments themselves remain unchanged.
 
 ### Installed plugins and settings
 
@@ -1071,7 +1071,7 @@ The installed-plugins page has a searchable list with each plugin's status dot, 
 
 The window opens on the device currently selected in the main window. A plugin switched off only on that device is shown as **Disabled**; **Restart required** means a staged change needs the app to restart.
 
-Plugin setting forms use the current interface language. If you switch plugins or close the window with unsaved changes, LoupixDeck asks before discarding them. An action supplied by a plugin shows its returned message without guessing that it succeeded; only a failed call is labelled as a failure.
+Plugin setting forms use the current interface language. If you switch plugins or close the window with unsaved changes, Home Deck asks before discarding them. An action supplied by a plugin shows its returned message without guessing that it succeeded; only a failed call is labelled as a failure.
 
 From this page you can:
 
@@ -1128,7 +1128,7 @@ For example, **Stopwatch** puts a timer on a touch key: tap to start/pause and h
 
 Plugins can add commands, dynamic text, settings pages, folders, side-strip providers, or special integration behavior. The exact command names depend on the installed plugin version and what external app or service is configured.
 
-LoupixDeck v1.68.0 provides Plugin SDK 1.38.0. Recent additions include colour settings and exact parameter values when a plugin executes another command. Existing plugins continue to work without rebuilding; a plugin using newer APIs needs a host that provides them, which the Store's compatibility checks take into account.
+Home Deck v1.68.0 provides Plugin SDK 1.38.0. Recent additions include colour settings and exact parameter values when a plugin executes another command. Existing plugins continue to work without rebuilding; a plugin using newer APIs needs a host that provides them, which the Store's compatibility checks take into account.
 
 The Plugins page only shows plugins that can run on the current operating system. For example, Windows-only plugins are hidden on Linux instead of appearing as disabled rows with controls that cannot work.
 
@@ -1180,7 +1180,7 @@ The Linux-only KDE Plasma plugin controls virtual desktops, windows, Activities,
 
 ### OBS Studio
 
-The OBS plugin from the Plugin Store reports recording, replay-buffer, virtual-camera, streaming, and studio-mode status live through obs-websocket. Buttons using the corresponding toggle commands follow changes made inside OBS and resynchronize after either OBS or LoupixDeck restarts.
+The OBS plugin from the Plugin Store reports recording, replay-buffer, virtual-camera, streaming, and studio-mode status live through obs-websocket. Buttons using the corresponding toggle commands follow changes made inside OBS and resynchronize after either OBS or Home Deck restarts.
 
 OBS plugin 1.3.0 fixes authenticated connections that could previously fail with `Authentication failed` even when the password was correct. `Test Connection` now reuses an existing connection while the saved host, port, and password are unchanged, so repeated tests no longer fail with `already Identified`; changing connection settings still starts a fresh session.
 
@@ -1194,7 +1194,7 @@ OBS commands are grouped by recording, replay buffer, streaming, virtual camera,
 
 ### Monitoring Plugins
 
-Argus Monitor, HWiNFO, LibreHardwareMonitor, and LinuxHwInfo can show sensor readings on touch buttons when the matching Plugin Store integration is installed and enabled. LibreHardwareMonitor was bundled with LoupixDeck from v1.13.1 through v1.27.1; LinuxHwInfo was bundled in Linux releases from v1.25.0 through v1.27.1. From v1.28.0 onward, install either one from the store when needed.
+Argus Monitor, HWiNFO, LibreHardwareMonitor, and LinuxHwInfo can show sensor readings on touch buttons when the matching Plugin Store integration is installed and enabled. LibreHardwareMonitor was bundled with Home Deck from v1.13.1 through v1.27.1; LinuxHwInfo was bundled in Linux releases from v1.25.0 through v1.27.1. From v1.28.0 onward, install either one from the store when needed.
 
 In current releases, sensor commands render as monitoring tiles instead of plain text. A tile can show:
 
@@ -1202,7 +1202,7 @@ In current releases, sensor commands render as monitoring tiles instead of plain
 - Current value.
 - Gauge bar.
 
-You can put several sensor readings on one touch button by adding sensor commands to its sequence (`&&` separates them in legacy command text). LoupixDeck draws one row per sensor, up to four rows. If the button has only one sensor command, it uses a larger single-value tile layout.
+You can put several sensor readings on one touch button by adding sensor commands to its sequence (`&&` separates them in legacy command text). Home Deck draws one row per sensor, up to four rows. If the button has only one sensor command, it uses a larger single-value tile layout.
 
 Some monitoring plugins also offer a transparent background option. When enabled, the tile panel is removed so the page wallpaper shows through; text is outlined to stay readable.
 
@@ -1214,7 +1214,7 @@ Plugins can also claim only selected surfaces. For example, a plugin may take ov
 
 Monitoring plugin settings are device-specific. If you enable a plugin on one connected device, its commands and menu entries do not automatically appear on another device. Saved buttons still load, and re-enabling the plugin for that device restores the real command chips.
 
-LibreHardwareMonitor setup has one extra requirement: LibreHardwareMonitor itself must be running in the background. In LibreHardwareMonitor, enable its HTTP web server in the settings. Current LibreHardwareMonitor versions use this HTTP server for external access; the LoupixDeck plugin does not need one exact LibreHardwareMonitor build, but it expects a version newer than v0.8.5. If you enable authentication for the HTTP server, enter the same username and password in the plugin settings. If authentication is off, leave those fields empty.
+LibreHardwareMonitor setup has one extra requirement: LibreHardwareMonitor itself must be running in the background. In LibreHardwareMonitor, enable its HTTP web server in the settings. Current LibreHardwareMonitor versions use this HTTP server for external access; the Home Deck plugin does not need one exact LibreHardwareMonitor build, but it expects a version newer than v0.8.5. If you enable authentication for the HTTP server, enter the same username and password in the plugin settings. If authentication is off, leave those fields empty.
 
 ## Device Power and Window Commands
 
@@ -1226,7 +1226,7 @@ Device control commands can be assigned to buttons or run from automation:
 | Device ON | Restore the configured page |
 | Device Toggle | Toggle between off and on |
 | Device Wakeup | Reconnect serial and restore display |
-| Toggle Main Window | Show or hide the LoupixDeck window |
+| Toggle Main Window | Show or hide the Home Deck window |
 | Brightness Up / Brightness Down | Raise or lower display brightness by an editable step |
 | Display Test Pattern | Show a diagnostic pattern on the device display |
 
@@ -1246,11 +1246,11 @@ On macOS, sleep blanks the device completely, including controls marked **Run wh
 
 Assign **Device Control > Display Test Pattern** to a button when you need to check a panel or its key alignment. Its submenu offers **Key grid**, **Pixel ruler**, **Colours**, and **Panel edges**. The unqualified command cycles through all four patterns: key grid shows frames, corner blocks and centring squares; pixel ruler counts inward from each key edge; colours shows red, green, blue and white quadrants with a grey ramp; and panel edges shows a full-panel frame, key boundaries and centring squares.
 
-The test temporarily owns the display, so normal pages are not drawn over it. Press any device control to end it. LoupixDeck blanks the panel while handing the test display over and back, then restores the current page.
+The test temporarily owns the display, so normal pages are not drawn over it. Press any device control to end it. Home Deck blanks the panel while handing the test display over and back, then restores the current page.
 
 ## Automation and CLI
 
-While LoupixDeck is running, you can run the binary again to send commands to the existing instance.
+While Home Deck is running, you can run the binary again to send commands to the existing instance.
 
 Examples:
 
@@ -1285,7 +1285,7 @@ The running instance listens on:
 | macOS | Unix domain socket `$TMPDIR/loupixdeck_app.sock` (the per-user `/var/folders/…/T/` directory) |
 | Windows | Named pipe `LoupixDeck_Pipe` |
 
-Only the user running LoupixDeck can connect to the socket. Scripts can run the executable, or write to the socket directly: one UTF-8 command per connection, answered with a single text reply.
+Only the user running Home Deck can connect to the socket. Scripts can run the executable, or write to the socket directly: one UTF-8 command per connection, answered with a single text reply.
 
 ```bash
 printf 'nextpage' | nc -U "$XDG_RUNTIME_DIR/loupixdeck_app.sock"   # Linux
@@ -1312,7 +1312,7 @@ printf 'nextpage' | nc -U "$TMPDIR/loupixdeck_app.sock"            # macOS
 | `wakeup` | Reconnect the serial link and restore the display |
 | `System.BrightnessUp(<Step>)` / `System.BrightnessDown(<Step>)` | Raise or lower display brightness by `Step`; if omitted or invalid, the command uses `5` |
 | `System.DisplayTest(<grid|ruler|color|edges>)` | Show a named diagnostic pattern; without an argument, cycle through the patterns |
-| `show` / `hide` / `toggle` | Show, hide, or toggle the LoupixDeck window |
+| `show` / `hide` / `toggle` | Show, hide, or toggle the Home Deck window |
 | `quit` | Quit the running instance |
 
 Any full `System.*` command string is also accepted and forwarded as-is, so you can trigger built-in and plugin commands by name (for example `System.ObsStartRecord`).
@@ -1355,17 +1355,17 @@ Settings are still saved when the settings window closes. Use the **Save** butto
 - Start maximized with both side panels open; this cannot be combined with starting minimized.
 - Page switching: show the page name overlay, animate rotary page transitions, animate touch page transitions, and choose whether next/previous navigation cycles at the ends.
 
-English is the source language. If a translated string is unavailable, LoupixDeck falls back to its English text instead of showing a blank label. Built-in command names, group headings, category cards, and command chips are translated at display time, and command search matches the translated wording. Assignments, macros, and dial presets continue to store stable internal command ids, so changing the language does not rewrite them.
+English is the source language. If a translated string is unavailable, Home Deck falls back to its English text instead of showing a blank label. Built-in command names, group headings, category cards, and command chips are translated at display time, and command search matches the translated wording. Assignments, macros, and dial presets continue to store stable internal command ids, so changing the language does not rewrite them.
 
 Plugins can ship their own translations. Their names, descriptions, command/group names, parameter names, and setting labels follow the selected language immediately without restarting. Each plugin has its own translation namespace; a missing entry falls back to English. Plugins without translation files keep their original text. Text drawn directly by a plugin follows its own translation/redraw support.
 
-On Windows, `Start with Windows` controls whether LoupixDeck launches at login. The installer can set the same behavior during setup with `Start on system startup`, but v1.12.1 and later let you turn it on or off from this settings page. Use it together with `Start minimized to tray` if you want LoupixDeck to launch quietly after login.
+On Windows, `Start with Windows` controls whether Home Deck launches at login. The installer can set the same behavior during setup with `Start on system startup`, but v1.12.1 and later let you turn it on or off from this settings page. Use it together with `Start minimized to tray` if you want Home Deck to launch quietly after login.
 
 Start-minimized and close-button behavior are shared across devices, like theme and language. Older per-device preferences migrate automatically.
 
 `Dithering` is next to the brightness control. It is off by default. Turning it on smooths gradients and can reduce colour banding on the device displays, especially on the Razer Stream Controller. The setting repaints the current display immediately when changed.
 
-Key alignment normally needs no changes: LoupixDeck uses the measured layout for the selected model, and existing configurations retain their previous layout. It is available for panels whose image is visibly offset or the wrong size. The test preview ends when the settings window closes or you press a device key.
+Key alignment normally needs no changes: Home Deck uses the measured layout for the selected model, and existing configurations retain their previous layout. It is available for panels whose image is visibly offset or the wrong size. The test preview ends when the settings window closes or you press a device key.
 
 ### Apps
 
@@ -1394,7 +1394,7 @@ Use drag handles to reorder rows, the **Import** menu for templates/packages/com
 - Choose whether companions follow the master into custom folders.
 - Optionally follow master page backgrounds.
 - See whether each group member is currently connected.
-- Pause, resume, or resync a group from the master's commands while LoupixDeck is running.
+- Pause, resume, or resync a group from the master's commands while Home Deck is running.
 - Stop/start a group persistently across app restarts.
 
 ### Pages
@@ -1431,7 +1431,7 @@ Plugin management and the Plugin Store now live in their own **Plugins** window 
 
 Windows x64 only. Shows Interception driver status and lets you install, uninstall, or enable use of the driver for keyboard and mouse macros. The page is hidden on Windows ARM64 because no compatible driver exists; `SendInput` remains available there.
 
-Important: Interception is third-party software. It is not bundled with LoupixDeck, and commercial use may require a separate license from its author.
+Important: Interception is third-party software. It is not bundled with Home Deck, and commercial use may require a separate license from its author.
 
 ### Profile Rules
 
@@ -1447,11 +1447,11 @@ Important: Interception is third-party software. It is not bundled with LoupixDe
 
 This page appears only on Linux under `Settings > Diagnostics`. It opens empty and does not inspect or change anything until you select **Run checks**. A normal run is read-only and groups its results into System, Desktop Session, Device Access, Input Injection, Input Recording, Plugins, and Installation.
 
-The checks cover the Linux distribution and architecture, session type, detected compositor, active focus monitor, D-Bus, PipeWire, plugin folders, desktop integration, `/dev/uinput`, and access to `/dev/input/event*`. X11/XWayland and `xprop` checks run only when that focus backend is in use. Each attached supported deck is checked separately for its model and USB ids, serial node access, installed udev rule, the process holding its port, its current LoupixDeck connection, and the last connection attempt. Serial numbers shown in the page and report are shortened.
+The checks cover the Linux distribution and architecture, session type, detected compositor, active focus monitor, D-Bus, PipeWire, plugin folders, desktop integration, `/dev/uinput`, and access to `/dev/input/event*`. X11/XWayland and `xprop` checks run only when that focus backend is in use. Each attached supported deck is checked separately for its model and USB ids, serial node access, installed udev rule, the process holding its port, its current Home Deck connection, and the last connection attempt. Serial numbers shown in the page and report are shortened.
 
 Plugin requirements are re-evaluated at the start of each run and unmet ones appear as warnings, with any repair hint the plugin supplied. The manifest check uses `plugin.json`; current releases no longer report valid plugins as broken because of the former filename mismatch.
 
-Select a result to see its evidence, technical detail, and suggested solution. When the installer is the appropriate repair, Device Doctor locates the real `install-loupixdeck.sh` and shows the exact `sudo <path>` command for you to copy; it never runs that command by itself. After applying a fix, use **Run category again** or **Run this check again** instead of repeating the entire scan. Device checks are rebuilt for each run, so a newly connected deck can be diagnosed without restarting LoupixDeck.
+Select a result to see its evidence, technical detail, and suggested solution. When the installer is the appropriate repair, Device Doctor locates the real `install-loupixdeck.sh` and shows the exact `sudo <path>` command for you to copy; it never runs that command by itself. After applying a fix, use **Run category again** or **Run this check again** instead of repeating the entire scan. Device checks are rebuilt for each run, so a newly connected deck can be diagnosed without restarting Home Deck.
 
 The optional tests are also never started automatically and ask before acting:
 
@@ -1482,7 +1482,7 @@ You can close the About window from its title-bar close button as well as from i
 
 ## Files and Backup
 
-LoupixDeck stores configuration as JSON under `.config/LoupixDeck` in your home directory on all three platforms (normally `%USERPROFILE%\.config\LoupixDeck` on Windows and `~/.config/LoupixDeck` on Linux/macOS). If `HOME` is set, that value supplies the home directory; debug builds use its `debug` subdirectory. Back up the entire directory, including assets and plugin settings. Typical files include:
+Home Deck stores configuration as JSON under `.config/LoupixDeck` in your home directory on all three platforms (normally `%USERPROFILE%\.config\LoupixDeck` on Windows and `~/.config/LoupixDeck` on Linux/macOS). If `HOME` is set, that value supplies the home directory; debug builds use its `debug` subdirectory. Back up the entire directory, including assets and plugin settings. Typical files include:
 
 | File | Purpose |
 | --- | --- |
@@ -1497,26 +1497,26 @@ LoupixDeck stores configuration as JSON under `.config/LoupixDeck` in your home 
 | `companions.json` | Global master and companion group definitions |
 | Plugin config files | Integration-specific settings |
 
-Per-device layout is scoped by serial number when possible. Existing file names stay stable: adding a second identical device creates a separate serial-scoped file rather than renaming the first device's file. The per-device layout contains that device's profiles, workspaces, stable page ids, custom folders, and device-specific settings. If a config file is corrupted, LoupixDeck creates a backup before writing a fresh file.
+Per-device layout is scoped by serial number when possible. Existing file names stay stable: adding a second identical device creates a separate serial-scoped file rather than renaming the first device's file. The per-device layout contains that device's profiles, workspaces, stable page ids, custom folders, and device-specific settings. If a config file is corrupted, Home Deck creates a backup before writing a fresh file.
 
 ### Returning to a version before v1.68
 
 Starting with v1.68, editing or assigning commands can write structured command arrays into device configurations, `macros.json`, and `dial-presets.json`. Unedited legacy command strings remain readable by older versions. An older app cannot read an array-form file: it may move the file to `<file>.corrupted.<date>.bak` and start with an empty configuration.
 
-Before the first save that introduces this format into an existing file, LoupixDeck attempts a one-time backup beside it as `<file>.prestructured.YYYYMMDD_HHMMSS.bak`. It does not create another if such a backup already exists or the file already contains structured commands. A backup failure is logged but does not prevent saving, so verify that the backup exists and keep your own copy.
+Before the first save that introduces this format into an existing file, Home Deck attempts a one-time backup beside it as `<file>.prestructured.YYYYMMDD_HHMMSS.bak`. It does not create another if such a backup already exists or the file already contains structured commands. A backup failure is logged but does not prevent saving, so verify that the backup exists and keep your own copy.
 
-To downgrade, close LoupixDeck first, preserve the current config directory separately, and restore each needed prestructured backup to its original file name before starting the older app. Changes made after those backups are not included. A newly created file has no previous version to back up. Do not rely on reopening the current files in an older version as a conversion method.
+To downgrade, close Home Deck first, preserve the current config directory separately, and restore each needed prestructured backup to its original file name before starting the older app. Changes made after those backups are not included. A newly created file has no previous version to back up. Do not rely on reopening the current files in an older version as a conversion method.
 
 ## Troubleshooting
 
 ### Device is not detected
 
 - On Linux, open `Settings > Diagnostics`, run the checks, and select **Device Access**. The page distinguishes missing permissions or rules from a port held by another process and provides the matching next step.
-- If the deck is plugged in but the empty state remains, another program may be holding its serial port. LoupixDeck keeps retrying in the background; close the vendor application or service if you want to release the port immediately.
-- A busy device does not appear in the selector until its serial link succeeds. You do not need to restart LoupixDeck after the port is released.
+- If the deck is plugged in but the empty state remains, another program may be holding its serial port. Home Deck keeps retrying in the background; close the vendor application or service if you want to release the port immediately.
+- A busy device does not appear in the selector until its serial link succeeds. You do not need to restart Home Deck after the port is released.
 - Unplug and reconnect the device.
 - Try `Settings > General > Reconnect`.
-- If a device re-enumerates after a cable or power change, LoupixDeck re-resolves its serial port when exactly one device with the saved USB identity is present. Disconnect duplicate matching devices before retrying.
+- If a device re-enumerates after a cable or power change, Home Deck re-resolves its serial port when exactly one device with the saved USB identity is present. Disconnect duplicate matching devices before retrying.
 - On Linux, check that udev rules were installed and reconnect the device.
 - If a Razer Stream Controller X is detected on Linux but its keys do nothing, rerun the current Linux installer and reconnect the device. A manual udev setup also needs this additional HID-raw rule:
 
@@ -1529,7 +1529,7 @@ To downgrade, close LoupixDeck first, preserve the current config directory sepa
 ### Macros do not affect the target app
 
 - On Windows, try the standard SendInput backend first. Interception is available only on x64.
-- On macOS, check LoupixDeck's Accessibility permission under System Settings > Privacy & Security.
+- On macOS, check Home Deck's Accessibility permission under System Settings > Privacy & Security.
 - If a Windows x64 target app reads raw input, consider the optional Interception driver.
 - Some games or protected applications may block synthetic input.
 - On Linux, check `uinput` and input group permissions.
@@ -1575,7 +1575,7 @@ Recording needs read access to `/dev/input/event*`. The installer attempts to ha
 - For **Needs attention**, read the plugin's requirement details, apply its suggested fix, then choose **Check again**. On Linux, Device Doctor also reports those requirements.
 - On the installed-plugins page, check whether the plugin is enabled for the current device.
 - If you use more than one device, enable the plugin on the device where you want to use it.
-- Restart LoupixDeck if the plugin page says some changes need a restart.
+- Restart Home Deck if the plugin page says some changes need a restart.
 - An unavailable plugin command remains assigned and is not executed as shell text. Reinstalling and enabling its plugin restores it.
 - A loaded plugin group with no currently available commands stays visible as a grey information row. For example, this can happen when an integration is enabled but no matching external device is connected.
 - Confirm that external services such as OBS, Spotify, or monitoring tools are running and configured.
@@ -1591,7 +1591,7 @@ Sensor plugins changed from plain text output to tile rendering. If an old Argus
 
 ### Collecting crash logs
 
-If LoupixDeck cannot start, current Windows releases first show the startup error in a message box instead of closing silently. If LoupixDeck closes unexpectedly after startup, start it with a diagnostics flag to record what happened:
+If Home Deck cannot start, current Windows releases first show the startup error in a message box instead of closing silently. If Home Deck closes unexpectedly after startup, start it with a diagnostics flag to record what happened:
 
 ```bash
 ./LoupixDeck --crashlog
@@ -1603,7 +1603,7 @@ On Windows:
 .\LoupixDeck.exe --crashlog
 ```
 
-- `--crashlog` writes unhandled errors to a `crash.log` file in the LoupixDeck user config directory.
+- `--crashlog` writes unhandled errors to a `crash.log` file in the Home Deck user config directory.
 - `--firstchance` additionally logs every internal error as it is thrown. This is very noisy and is only meant for deep debugging. It implies `--crashlog`.
 
 These flags cover managed errors. Native crashes are not captured this way; for those, the standard .NET minidump environment variables can be used instead. Attaching `crash.log` to a bug report helps a lot.
