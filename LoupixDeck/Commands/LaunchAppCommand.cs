@@ -134,11 +134,13 @@ public sealed class LaunchAppCommand(IAppWindowActivator activator, IProcessWatc
 
         if (OperatingSystem.IsWindows())
         {
-            // ShellExecute resolves exe paths, registered URI schemes (steam://, Epic) and
-            // "shell:AppsFolder\…" Store targets alike, with no cmd.exe and so no quoting rules.
+            // A rooted .exe can start without ShellExecute, which otherwise lets the shell
+            // hand the foreground to the new process (or flash our own). URI schemes,
+            // Store targets and shortcuts still need the shell.
+            bool withoutShell = ProcessLaunch.CanStartWithoutShell(target);
             Start(new ProcessStartInfo(target)
             {
-                UseShellExecute = true,
+                UseShellExecute = !withoutShell,
                 WorkingDirectory = WorkingDirectoryFor(target)
             });
             return;
