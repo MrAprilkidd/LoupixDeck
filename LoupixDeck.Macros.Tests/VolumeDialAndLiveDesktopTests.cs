@@ -79,6 +79,12 @@ public class VolumeDialAndLiveDesktopTests
         Assert.True(LoupixDeck.Services.HomeDeckMixer.HomeDeckAudioFilter.IsNoiseEndpoint("Link 2 Out"));
         Assert.False(LoupixDeck.Services.HomeDeckMixer.HomeDeckAudioFilter.IsNoiseEndpoint("Game"));
         Assert.False(LoupixDeck.Services.HomeDeckMixer.HomeDeckAudioFilter.IsNoiseEndpoint("Headphones"));
+        Assert.Equal("Headphones", LoupixDeck.Services.HomeDeckMixer.HomeDeckAudioNames.Clean("Headphones (2- BEACN Studio)"));
+        Assert.Equal("Headphones 2", LoupixDeck.Services.HomeDeckMixer.HomeDeckAudioNames.Clean("Headphones 2 (BEACN Studio)"));
+        Assert.Equal("Chat", LoupixDeck.Services.HomeDeckMixer.HomeDeckAudioNames.Clean("Chat (BEACN Mix Create)"));
+        Assert.Equal("Speakers", LoupixDeck.Services.HomeDeckMixer.HomeDeckAudioNames.Clean("Speakers (Realtek(R) Audio)"));
+        Assert.Equal(LoupixDeck.Services.HomeDeckMixer.HomeDeckAudioFlow.System,
+            new LoupixDeck.Services.HomeDeckMixer.HomeDeckAudioTarget { Flow = LoupixDeck.Services.HomeDeckMixer.HomeDeckAudioFlow.System }.Flow);
 
         var settings = new HomeDeckMixerSettings();
         settings.EnsureShape();

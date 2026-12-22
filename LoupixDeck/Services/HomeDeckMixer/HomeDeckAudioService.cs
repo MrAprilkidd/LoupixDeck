@@ -138,8 +138,20 @@ public sealed class HomeDeckAudioService : IHomeDeckAudioService, IDisposable
 
         if (target.StartsWith("endpoint:", StringComparison.OrdinalIgnoreCase))
         {
-            found = Find("endpoint", target["endpoint:".Length..]);
-            return found != null;
+            string id = target["endpoint:".Length..];
+            found = Find("endpoint", id);
+            if (found != null) return true;
+            found = new HomeDeckAudioTarget
+            {
+                Kind = HomeDeckAudioKind.Endpoint,
+                Flow = HomeDeckAudioFlow.System,
+                Id = id,
+                Name = "Output",
+                Volume = GetEndpointVolume(id),
+                Muted = GetEndpointMute(id),
+                Running = true
+            };
+            return true;
         }
 
         found = Find("endpoint", target) ?? Find("session", target);
@@ -251,48 +263,83 @@ public sealed class HomeDeckAudioService : IHomeDeckAudioService, IDisposable
 internal static class WindowsCoreAudio
 {
     private const int ERender = 0;
+    private const int ECapture = 1;
     private const int DeviceStateActive = 1;
     private const int ClsCtxAll = 23;
 
     public static List<HomeDeckAudioTarget> Enumerate()
     {
         var list = new List<HomeDeckAudioTarget>();
+        AddSystemControls(list);
+        AddPrograms(list, ERender, HomeDeckAudioFlow.Output);
+        AddPrograms(list, ECapture, HomeDeckAudioFlow.Input);
+        return list;
+    }
+
+    private static void AddSystemControls(List<HomeDeckAudioTarget> list)
+    {
+        string outputId = DefaultEndpointId();
+        if (!string.IsNullOrEmpty(outputId))
+        {
+            list.Add(new HomeDeckAudioTarget
+            {
+                Kind = HomeDeckAudioKind.Endpoint,
+                Flow = HomeDeckAudioFlow.System,
+                Id = outputId,
+                Name = "Speakers",
+                Channel = "Output",
+                Volume = GetEndpointVolume(outputId),
+                Muted = GetEndpointMute(outputId),
+                Running = true
+            });
+        }
+
+        string inputId = DefaultCaptureId();
+        if (!string.IsNullOrEmpty(inputId))
+        {
+            list.Add(new HomeDeckAudioTarget
+            {
+                Kind = HomeDeckAudioKind.Endpoint,
+                Flow = HomeDeckAudioFlow.System,
+                Id = inputId,
+                Name = "Microphone",
+                Channel = "Input",
+                Volume = GetEndpointVolume(inputId),
+                Muted = GetEndpointMute(inputId),
+                Running = true
+            });
+        }
+
+        foreach (HomeDeckAudioTarget sounds in EnumerateSystemSounds())
+            list.Add(sounds);
+    }
+
+    private static void AddPrograms(List<HomeDeckAudioTarget> list, int flow, HomeDeckAudioFlow page)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var enumerator = (IMMDeviceEnumerator)new MMDeviceEnumerator();
-        enumerator.EnumAudioEndpoints(ERender, DeviceStateActive, out IMMDeviceCollection devices);
+        enumerator.EnumAudioEndpoints(flow, DeviceStateActive, out IMMDeviceCollection devices);
         devices.GetCount(out uint count);
 
         for (uint i = 0; i < count; i++)
         {
             devices.Item(i, out IMMDevice device);
-            device.GetId(out string id);
-            string name = ReadName(device);
-            if (HomeDeckAudioFilter.IsNoiseEndpoint(name))
+            string channel = ReadName(device);
+            if (HomeDeckAudioFilter.IsNoiseEndpoint(channel))
                 continue;
 
-            float volume = 0;
-            bool muted = false;
-            if (TryEndpointVolume(device, out IAudioEndpointVolume endpoint))
+            foreach (HomeDeckAudioTarget session in EnumerateSessions(device, channel, page))
             {
-                endpoint.GetMasterVolumeLevelScalar(out volume);
-                endpoint.GetMute(out muted);
-            }
+                if (session.SystemSounds || string.IsNullOrWhiteSpace(session.ProcessName))
+                    continue;
 
-            list.Add(new HomeDeckAudioTarget
-            {
-                Kind = HomeDeckAudioKind.Endpoint,
-                Id = id,
-                Name = name,
-                Channel = ShortChannel(name),
-                Volume = volume,
-                Muted = muted,
-                Running = true
-            });
+                string key = page + ":" + session.ProcessName;
+                if (!seen.Add(key))
+                    continue;
 
-            foreach (HomeDeckAudioTarget session in EnumerateSessions(device, name))
                 list.Add(session);
+            }
         }
-
-        return list;
     }
 
     public static string DefaultEndpointId()
@@ -301,6 +348,21 @@ internal static class WindowsCoreAudio
         enumerator.GetDefaultAudioEndpoint(ERender, 1, out IMMDevice device);
         device.GetId(out string id);
         return id;
+    }
+
+    public static string DefaultCaptureId()
+    {
+        try
+        {
+            var enumerator = (IMMDeviceEnumerator)new MMDeviceEnumerator();
+            enumerator.GetDefaultAudioEndpoint(ECapture, 1, out IMMDevice device);
+            device.GetId(out string id);
+            return id;
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     public static float GetEndpointVolume(string id)
@@ -362,7 +424,9 @@ internal static class WindowsCoreAudio
     private static IEnumerable<(IMMDevice Device, IAudioSessionControl2 Session, ISimpleAudioVolume Volume)> AllSessions()
     {
         var enumerator = (IMMDeviceEnumerator)new MMDeviceEnumerator();
-        enumerator.EnumAudioEndpoints(ERender, DeviceStateActive, out IMMDeviceCollection devices);
+        foreach (int flow in new[] { ERender, ECapture })
+        {
+        enumerator.EnumAudioEndpoints(flow, DeviceStateActive, out IMMDeviceCollection devices);
         devices.GetCount(out uint count);
         for (uint i = 0; i < count; i++)
         {
@@ -383,9 +447,27 @@ internal static class WindowsCoreAudio
                 yield return (device, session, volume);
             }
         }
+        }
     }
 
-    private static IEnumerable<HomeDeckAudioTarget> EnumerateSessions(IMMDevice device, string channel)
+    private static IEnumerable<HomeDeckAudioTarget> EnumerateSystemSounds()
+    {
+        var enumerator = (IMMDeviceEnumerator)new MMDeviceEnumerator();
+        enumerator.EnumAudioEndpoints(ERender, DeviceStateActive, out IMMDeviceCollection devices);
+        devices.GetCount(out uint count);
+        for (uint i = 0; i < count; i++)
+        {
+            devices.Item(i, out IMMDevice device);
+            foreach (HomeDeckAudioTarget session in EnumerateSessions(device, "System", HomeDeckAudioFlow.System))
+            {
+                if (session.SystemSounds)
+                    yield return session;
+            }
+        }
+    }
+
+    private static IEnumerable<HomeDeckAudioTarget> EnumerateSessions(IMMDevice device, string channel,
+        HomeDeckAudioFlow flow)
     {
         Guid iid = typeof(IAudioSessionManager2).GUID;
         device.Activate(ref iid, ClsCtxAll, IntPtr.Zero, out object obj);
@@ -398,7 +480,7 @@ internal static class WindowsCoreAudio
             if (control is not IAudioSessionControl2 session || control is not ISimpleAudioVolume volume)
                 continue;
 
-            session.IsSystemSoundsSession();
+            bool systemSounds = session.IsSystemSoundsSession() == 0;
             session.GetProcessId(out uint pid);
             session.GetSessionInstanceIdentifier(out string id);
             session.GetDisplayName(out string display);
@@ -424,19 +506,25 @@ internal static class WindowsCoreAudio
                 }
             }
 
-            if (string.IsNullOrWhiteSpace(name))
-                name = "App";
+            if (systemSounds)
+                name = "System Sounds";
+            else if (string.IsNullOrWhiteSpace(name))
+                name = processName ?? "App";
+            else
+                name = HomeDeckAudioNames.Clean(name);
 
             yield return new HomeDeckAudioTarget
             {
                 Kind = HomeDeckAudioKind.Session,
+                Flow = systemSounds ? HomeDeckAudioFlow.System : flow,
                 Id = id,
                 Name = name,
                 Channel = ShortChannel(channel),
                 ProcessName = processName,
                 Volume = level,
                 Muted = muted,
-                Running = true
+                Running = true,
+                SystemSounds = systemSounds
             };
         }
     }
