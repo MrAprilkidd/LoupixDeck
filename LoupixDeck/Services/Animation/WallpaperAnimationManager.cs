@@ -401,7 +401,8 @@ public sealed class WallpaperAnimationManager : IWallpaperAnimationManager, IDis
 
         UpdateEnabled();
         _scheduler.Register(source);
-        Console.WriteLine($"[Wallpaper] live desktop mirror at {fps} fps (monitor {slot.LiveDesktopMonitor}).");
+        string method = LoupixDeck.Services.LiveWallpaper.LiveDesktopCapture.LastMethod ?? "unknown";
+        Console.WriteLine($"[Wallpaper] live desktop mirror ({method}) at {fps} fps (monitor {slot.LiveDesktopMonitor}).");
         return true;
     }
 

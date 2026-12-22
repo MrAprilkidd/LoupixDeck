@@ -120,6 +120,27 @@ public partial class ButtonState : ObservableObject
     /// Dark translucent card behind icons and labels so they stay readable over a
     /// wallpaper or video. Off by default; omitted when false so older buttons load unchanged.
     /// </summary>
+    /// <summary>
+    /// High-contrast rounded frame so the tile pops over a live or video wallpaper.
+    /// Off by default; omitted when false so older buttons load unchanged.
+    /// </summary>
+    [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
+    public bool TileOutline
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            OnPropertyChanged();
+            RaiseChanged();
+        }
+    }
+
+    /// <summary>
+    /// Dark translucent card behind icons and labels so they stay readable over a
+    /// wallpaper or video. Off by default; omitted when false so older buttons load unchanged.
+    /// </summary>
     [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
     public bool IconScrim
     {

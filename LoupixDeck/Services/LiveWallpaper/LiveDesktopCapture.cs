@@ -17,7 +17,33 @@ public static class LiveDesktopCapture
     /// <summary>True when this process can capture a live desktop wallpaper.</summary>
     public static bool IsSupported => OperatingSystem.IsWindows();
 
+    /// <summary>Capture method that last produced a non-black frame, or null.</summary>
+    public static string LastMethod { get; private set; }
+
     public static int ClampFps(int fps) => Math.Clamp(fps <= 0 ? DefaultFps : fps, MinFps, MaxFps);
+
+    /// <summary>True when the bitmap has enough non-black pixels to be a real wallpaper frame.</summary>
+    public static bool HasVisiblePixels(SKBitmap bitmap)
+    {
+        if (bitmap == null || bitmap.Width <= 0 || bitmap.Height <= 0) return false;
+
+        int stepX = Math.Max(1, bitmap.Width / 24);
+        int stepY = Math.Max(1, bitmap.Height / 16);
+        int seen = 0;
+        int lit = 0;
+        for (int y = 0; y < bitmap.Height; y += stepY)
+        {
+            for (int x = 0; x < bitmap.Width; x += stepX)
+            {
+                SKColor c = bitmap.GetPixel(x, y);
+                seen++;
+                if (c.Red > 8 || c.Green > 8 || c.Blue > 8)
+                    lit++;
+            }
+        }
+
+        return seen > 0 && lit * 50 >= seen; // at least ~2% non-black samples
+    }
 
     /// <summary>
     /// Captures the wallpaper of monitor <paramref name="monitorIndex"/> (0 = primary) into
@@ -51,26 +77,65 @@ public static class LiveDesktopCapture
     private static bool TryCaptureWindows(int monitorIndex, int width, int height,
         BitmapHelper.ScalingOption scaling, SKBitmap destination)
     {
-        if (!TryFindWallpaperWindow(out IntPtr wallpaper) || wallpaper == IntPtr.Zero)
-            return false;
+        if (!TryGetMonitorRect(monitorIndex, out RECT monitor))
+            monitor = default;
 
-        if (!GetWindowRect(wallpaper, out RECT windowRect))
+        // Prefer the Wallpaper Engine DX11 child for this monitor. Capturing Progman or
+        // WorkerW composites SHELLDLL_DefView desktop icons on top of the wallpaper.
+        if (TryFindWpeWindow(monitor, out IntPtr wpe) && wpe != IntPtr.Zero)
+        {
+            if (TryCaptureHwnd(wpe, monitor, width, height, scaling, destination, preferDwm: true))
+                return true;
+        }
+
+        // No WPE window: capture the WorkerW that sits behind DefView, still rejecting a
+        // frame that is entirely black. Never hide or toggle desktop icons.
+        if (TryFindWallpaperWorker(out IntPtr worker) && worker != IntPtr.Zero)
+            return TryCaptureHwnd(worker, monitor, width, height, scaling, destination, preferDwm: true);
+
+        return false;
+    }
+
+    private static bool TryCaptureHwnd(IntPtr hwnd, RECT monitor, int width, int height,
+        BitmapHelper.ScalingOption scaling, SKBitmap destination, bool preferDwm)
+    {
+        if (!GetWindowRect(hwnd, out RECT windowRect))
             return false;
 
         int srcW = windowRect.Right - windowRect.Left;
         int srcH = windowRect.Bottom - windowRect.Top;
         if (srcW <= 0 || srcH <= 0) return false;
 
-        if (!TryGetMonitorRect(monitorIndex, out RECT monitor))
+        if (monitor.Right <= monitor.Left)
             monitor = windowRect;
 
-        // Crop the chosen monitor out of a virtual-desktop wallpaper window.
         int cropX = Math.Clamp(monitor.Left - windowRect.Left, 0, Math.Max(0, srcW - 1));
         int cropY = Math.Clamp(monitor.Top - windowRect.Top, 0, Math.Max(0, srcH - 1));
         int cropW = Math.Clamp(monitor.Right - monitor.Left, 1, srcW - cropX);
         int cropH = Math.Clamp(monitor.Bottom - monitor.Top, 1, srcH - cropY);
 
-        IntPtr windowDc = GetWindowDC(wallpaper);
+        if (preferDwm && TryCaptureDwmThumbnail(hwnd, srcW, srcH, cropX, cropY, cropW, cropH, width, height, scaling, destination)
+            && HasVisiblePixels(destination))
+        {
+            LastMethod = "DwmThumbnail";
+            return true;
+        }
+
+        if (TryCaptureGdi(hwnd, srcW, srcH, cropX, cropY, cropW, cropH, width, height, scaling, destination)
+            && HasVisiblePixels(destination))
+        {
+            LastMethod = "PrintWindow";
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool TryCaptureGdi(IntPtr hwnd, int srcW, int srcH,
+        int cropX, int cropY, int cropW, int cropH,
+        int width, int height, BitmapHelper.ScalingOption scaling, SKBitmap destination)
+    {
+        IntPtr windowDc = GetWindowDC(hwnd);
         if (windowDc == IntPtr.Zero) return false;
 
         IntPtr memoryDc = IntPtr.Zero;
@@ -122,8 +187,183 @@ public static class LiveDesktopCapture
                 SelectObject(memoryDc, previous);
             if (bitmap != IntPtr.Zero) DeleteObject(bitmap);
             if (memoryDc != IntPtr.Zero) DeleteDC(memoryDc);
-            ReleaseDC(wallpaper, windowDc);
+            ReleaseDC(hwnd, windowDc);
         }
+    }
+
+    /// <summary>
+    /// Captures a DX11 wallpaper child through a DWM thumbnail on a tiny offscreen,
+    /// non-activating host window. Never shows, focuses, or hides desktop icons.
+    /// </summary>
+    private static bool TryCaptureDwmThumbnail(IntPtr source, int srcW, int srcH,
+        int cropX, int cropY, int cropW, int cropH,
+        int width, int height, BitmapHelper.ScalingOption scaling, SKBitmap destination)
+    {
+        EnsureHostWindow();
+        if (_hostWindow == IntPtr.Zero) return false;
+
+        SetWindowPos(_hostWindow, IntPtr.Zero, -32000, -32000, srcW, srcH,
+            SwpNoActivate | SwpNoZOrder | SwpNoOwnerZOrder);
+
+        if (DwmRegisterThumbnail(_hostWindow, source, out IntPtr thumb) != 0 || thumb == IntPtr.Zero)
+            return false;
+
+        try
+        {
+            var props = new DWM_THUMBNAIL_PROPERTIES
+            {
+                Flags = DwmTnpRectDestination | DwmTnpRectSource | DwmTnpVisible | DwmTnpOpacity | DwmTnpSourceClientAreaOnly,
+                Destination = new RECT { Left = 0, Top = 0, Right = srcW, Bottom = srcH },
+                Source = new RECT { Left = 0, Top = 0, Right = srcW, Bottom = srcH },
+                Opacity = 255,
+                Visible = true,
+                SourceClientAreaOnly = false
+            };
+            if (DwmUpdateThumbnailProperties(thumb, ref props) != 0)
+                return false;
+
+            // Give DWM a moment to compose the thumbnail into the host.
+            DwmFlush();
+
+            return TryCaptureGdi(_hostWindow, srcW, srcH, cropX, cropY, cropW, cropH,
+                width, height, scaling, destination);
+        }
+        finally
+        {
+            DwmUnregisterThumbnail(thumb);
+        }
+    }
+
+    private static IntPtr _hostWindow;
+    private static bool _hostClassRegistered;
+
+    private static void EnsureHostWindow()
+    {
+        if (_hostWindow != IntPtr.Zero) return;
+
+        if (!_hostClassRegistered)
+        {
+            var wndClass = new WNDCLASS
+            {
+                Style = 0,
+                WndProc = Marshal.GetFunctionPointerForDelegate(_hostProc),
+                Instance = GetModuleHandle(null),
+                ClassName = "HomeDeckLiveWallpaperHost"
+            };
+            RegisterClass(ref wndClass);
+            _hostClassRegistered = true;
+        }
+
+        _hostWindow = CreateWindowEx(
+            WsExToolWindow | WsExNoActivate | WsExTransparent | WsExLayered,
+            "HomeDeckLiveWallpaperHost",
+            "",
+            WsPopup,
+            -32000, -32000, 16, 16,
+            IntPtr.Zero, IntPtr.Zero, GetModuleHandle(null), IntPtr.Zero);
+
+        // Show without activating so DWM will compose the thumbnail. Off-screen and
+        // WS_EX_NOACTIVATE keep the foreground window untouched.
+        if (_hostWindow != IntPtr.Zero)
+            ShowWindow(_hostWindow, SwShowNoActivate);
+    }
+
+    private static readonly WndProc _hostProc = DefWindowProc;
+
+    private static bool TryFindWpeWindow(RECT monitor, out IntPtr found)
+    {
+        found = IntPtr.Zero;
+        IntPtr best = IntPtr.Zero;
+        int bestArea = 0;
+
+        void Consider(IntPtr hwnd)
+        {
+            if (hwnd == IntPtr.Zero) return;
+            if (!GetWindowRect(hwnd, out RECT rect)) return;
+            int w = rect.Right - rect.Left;
+            int h = rect.Bottom - rect.Top;
+            if (w < 320 || h < 240) return;
+
+            if (monitor.Right > monitor.Left)
+            {
+                int overlapW = Math.Min(rect.Right, monitor.Right) - Math.Max(rect.Left, monitor.Left);
+                int overlapH = Math.Min(rect.Bottom, monitor.Bottom) - Math.Max(rect.Top, monitor.Top);
+                if (overlapW <= 0 || overlapH <= 0) return;
+                int area = overlapW * overlapH;
+                if (area > bestArea)
+                {
+                    bestArea = area;
+                    best = hwnd;
+                }
+            }
+            else if (best == IntPtr.Zero)
+            {
+                best = hwnd;
+            }
+        }
+
+        void Walk(IntPtr parent)
+        {
+            IntPtr child = IntPtr.Zero;
+            while ((child = FindWindowEx(parent, child, null, null)) != IntPtr.Zero)
+            {
+                var cls = new System.Text.StringBuilder(256);
+                var title = new System.Text.StringBuilder(256);
+                GetClassName(child, cls, cls.Capacity);
+                GetWindowText(child, title, title.Capacity);
+                if (cls.ToString().Equals("WPEDesktopDX11Window", StringComparison.OrdinalIgnoreCase) ||
+                    title.ToString().Equals("WPELiveWallpaper", StringComparison.OrdinalIgnoreCase))
+                {
+                    Consider(child);
+                }
+
+                Walk(child);
+            }
+        }
+
+        IntPtr progman = FindWindow("Progman", null);
+        if (progman != IntPtr.Zero)
+        {
+            SendMessageTimeout(progman, 0x052C, IntPtr.Zero, IntPtr.Zero, SmtoAbortIfHung, 1000, out _);
+            Walk(progman);
+        }
+
+        EnumWindows((hwnd, _) =>
+        {
+            Walk(hwnd);
+            return true;
+        }, IntPtr.Zero);
+
+        found = best;
+        return found != IntPtr.Zero;
+    }
+
+    private static bool TryFindWallpaperWorker(out IntPtr worker)
+    {
+        worker = IntPtr.Zero;
+        IntPtr progman = FindWindow("Progman", null);
+        if (progman != IntPtr.Zero)
+        {
+            SendMessageTimeout(progman, 0x052C, IntPtr.Zero, IntPtr.Zero, SmtoAbortIfHung, 1000, out _);
+            IntPtr child = FindWindowEx(progman, IntPtr.Zero, "WorkerW", null);
+            if (child != IntPtr.Zero)
+            {
+                worker = child;
+                return true;
+            }
+        }
+
+        IntPtr found = IntPtr.Zero;
+        EnumWindows((hwnd, _) =>
+        {
+            IntPtr defView = FindWindowEx(hwnd, IntPtr.Zero, "SHELLDLL_DefView", null);
+            if (defView == IntPtr.Zero) return true;
+            found = FindWindowEx(IntPtr.Zero, hwnd, "WorkerW", null);
+            return found == IntPtr.Zero;
+        }, IntPtr.Zero);
+
+        worker = found;
+        return worker != IntPtr.Zero;
     }
 
     private static void DrawScaled(SKBitmap source, SKRectI crop, SKBitmap destination,
@@ -376,6 +616,86 @@ public static class LiveDesktopCapture
 
     [DllImport("gdi32.dll")]
     private static extern int GetDIBits(IntPtr dc, IntPtr bitmap, uint start, uint lines, byte[] bits, ref BITMAPINFO info, uint usage);
+
+    private const int WsExToolWindow = 0x00000080;
+    private const int WsExNoActivate = 0x08000000;
+    private const int WsExTransparent = 0x00000020;
+    private const int WsExLayered = 0x00080000;
+    private const uint WsPopup = 0x80000000;
+    private const uint SwpNoActivate = 0x0010;
+    private const uint SwpNoZOrder = 0x0004;
+    private const uint SwpNoOwnerZOrder = 0x0200;
+    private const uint DwmTnpRectDestination = 0x00000001;
+    private const uint DwmTnpRectSource = 0x00000002;
+    private const uint DwmTnpOpacity = 0x00000004;
+    private const uint DwmTnpVisible = 0x00000008;
+    private const uint DwmTnpSourceClientAreaOnly = 0x00000010;
+    private const int SwShowNoActivate = 4;
+
+    private delegate IntPtr WndProc(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct WNDCLASS
+    {
+        public uint Style;
+        public IntPtr WndProc;
+        public int ClsExtra;
+        public int WndExtra;
+        public IntPtr Instance;
+        public IntPtr Icon;
+        public IntPtr Cursor;
+        public IntPtr Background;
+        public string MenuName;
+        public string ClassName;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct DWM_THUMBNAIL_PROPERTIES
+    {
+        public uint Flags;
+        public RECT Destination;
+        public RECT Source;
+        public byte Opacity;
+        public bool Visible;
+        public bool SourceClientAreaOnly;
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetClassName(IntPtr hwnd, System.Text.StringBuilder name, int max);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetWindowText(IntPtr hwnd, System.Text.StringBuilder name, int max);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern ushort RegisterClass(ref WNDCLASS wndClass);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr CreateWindowEx(int exStyle, string className, string windowName, uint style,
+        int x, int y, int width, int height, IntPtr parent, IntPtr menu, IntPtr instance, IntPtr param);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr DefWindowProc(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetWindowPos(IntPtr hwnd, IntPtr insertAfter, int x, int y, int cx, int cy, uint flags);
+
+    [DllImport("user32.dll")]
+    private static extern bool ShowWindow(IntPtr hwnd, int cmd);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr GetModuleHandle(string moduleName);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmRegisterThumbnail(IntPtr dest, IntPtr src, out IntPtr thumb);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmUnregisterThumbnail(IntPtr thumb);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmUpdateThumbnailProperties(IntPtr thumb, ref DWM_THUMBNAIL_PROPERTIES props);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmFlush();
 #else
     private static bool TryCaptureWindows(int monitorIndex, int width, int height,
         BitmapHelper.ScalingOption scaling, SKBitmap destination) => false;

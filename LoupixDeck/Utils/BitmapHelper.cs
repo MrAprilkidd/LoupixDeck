@@ -1426,6 +1426,7 @@ public static class BitmapHelper
         // Determine which wallpaper to use: current page's or fallback to first page's.
         // ResolveWallpaper bakes the 480×270 bitmap from the page's asset on demand.
         var (wallpaperToUse, opacityToUse) = ResolveWallpaper(config);
+        ApplyTileOutlineSetting(config);
 
         // All SkiaSharp drawing happens under the shared render gate so it can never
         // overlap another render/convert running on a different thread (see
@@ -1729,10 +1730,42 @@ public static class BitmapHelper
             DrawStatusFlash(canvas, touchButton, width, height);
             if (showFolderBadge) DrawFolderBadgeIfLinked(canvas, touchButton, width, height);
         }
+
+        if (touchButton.TileOutline || ShowsTileOutlines)
+            DrawTileOutline(canvas, width, height);
+    }
+
+    /// <summary>Workspace-wide tile frames, set by the renderer from the active workspace.</summary>
+    public static bool ShowsTileOutlines { get; set; }
+
+    private static void DrawTileOutline(SKCanvas canvas, int width, int height)
+    {
+        float inset = Math.Max(2f, Math.Min(width, height) * 0.035f);
+        using var outer = new SKPaint
+        {
+            Color = new SKColor(0, 0, 0, 220),
+            Style = SKPaintStyle.Stroke,
+            StrokeWidth = Math.Max(3f, Math.Min(width, height) * 0.045f),
+            IsAntialias = true
+        };
+        using var inner = new SKPaint
+        {
+            Color = new SKColor(255, 255, 255, 230),
+            Style = SKPaintStyle.Stroke,
+            StrokeWidth = Math.Max(1.5f, Math.Min(width, height) * 0.022f),
+            IsAntialias = true
+        };
+        var rect = new SKRect(inset, inset, width - inset, height - inset);
+        canvas.DrawRoundRect(rect, 8, 8, outer);
+        canvas.DrawRoundRect(rect, 8, 8, inner);
     }
 
     /// <summary>Whether the active workspace shows the folder badge on keys that open a custom folder.</summary>
     public static bool ShowsFolderBadges(LoupedeckConfig config) => config?.ActiveWorkspace?.ShowFolderBadges ?? true;
+
+    /// <summary>Applies the active workspace's tile-outline setting for the next key renders.</summary>
+    public static void ApplyTileOutlineSetting(LoupedeckConfig config) =>
+        ShowsTileOutlines = config?.ActiveWorkspace?.TileOutlines ?? false;
 
     /// <summary>
     /// Sampling for a wallpaper cutout: the device draws it 1:1, where the default is exact; a
@@ -1850,18 +1883,25 @@ public static class BitmapHelper
         }
 
         canvas.Clear(SKColors.Black);
-        if (wallpaper == null || wallpaperSource is not { } source) return;
-
-        var destRect = new SKRect(0, 0, width, height);
-        canvas.DrawBitmap(wallpaper, new SKRect(source.Left, source.Top, source.Right, source.Bottom), destRect,
-            WallpaperSampling(canvas), paint: null);
+        if (wallpaper != null && wallpaperSource is { } source)
+        {
+            var destRect = new SKRect(0, 0, width, height);
+            canvas.DrawBitmap(wallpaper, new SKRect(source.Left, source.Top, source.Right, source.Bottom), destRect,
+                WallpaperSampling(canvas), paint: null);
+        }
 
         using var paint = new SKPaint();
         paint.Color = new SKColor(0, 0, 0, FolderBackTileDim);
-        canvas.DrawRect(destRect, paint);
+        canvas.DrawRect(new SKRect(0, 0, width, height), paint);
+
+        // Dark disc behind the arrow so it stays obvious over a moving wallpaper.
+        using var disc = new SKPaint { Color = new SKColor(0, 0, 0, 210), IsAntialias = true };
+        float radius = Math.Min(width, height) * 0.38f;
+        canvas.DrawCircle(width / 2f, height / 2f, radius, disc);
+        DrawTileOutline(canvas, width, height);
     }
 
-    private const byte FolderBackTileDim = 160;
+    private const byte FolderBackTileDim = 210;
 
     /// <summary>
     /// Dims a key bound to a command of a plugin that reported itself unavailable (see
@@ -3358,9 +3398,7 @@ public static class BitmapHelper
         var bitmap = new SKBitmap(width, height);
         using var canvas = new SKCanvas(bitmap);
 
-        DrawWallpaperOrColor(canvas, config, slotIndex, width, height, gridColumns,
-            Color.FromArgb(160, 0, 0, 0), wallpaperSource);
-
+        DrawFolderBackTileBackground(canvas, ResolveWallpaper(config).wallpaper, wallpaperSource, width, height);
         DrawFolderNavChevron(canvas, FolderNavTile.Back, width, height);
 
         canvas.Flush();
@@ -3377,14 +3415,14 @@ public static class BitmapHelper
         using var arrowPaint = new SKPaint();
         arrowPaint.Color = SKColors.White;
         arrowPaint.Style = SKPaintStyle.Stroke;
-        arrowPaint.StrokeWidth = 6;
+        arrowPaint.StrokeWidth = Math.Max(9f, Math.Min(width, height) * 0.11f);
         arrowPaint.IsAntialias = true;
         arrowPaint.StrokeCap = SKStrokeCap.Round;
         arrowPaint.StrokeJoin = SKStrokeJoin.Round;
 
         var cx = width / 2f;
         var cy = height / 2f;
-        var size = Math.Min(width, height) * 0.30f;
+        var size = Math.Min(width, height) * 0.34f;
 
         // Mirrored for Next, so it points right.
         var direction = tile == FolderNavTile.Next ? -1f : 1f;

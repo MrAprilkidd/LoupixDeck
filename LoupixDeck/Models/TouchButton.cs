@@ -140,6 +140,19 @@ public class TouchButton : StatefulButton
             if (ActiveState == null || ActiveState.IconScrim == value) return;
             ActiveState.IconScrim = value;
             OnPropertyChanged(nameof(IconScrim));
+            OnPropertyChanged(nameof(TileOutline));
+        }
+    }
+
+    [JsonIgnore]
+    public bool TileOutline
+    {
+        get => ActiveState?.TileOutline ?? false;
+        set
+        {
+            if (ActiveState == null || ActiveState.TileOutline == value) return;
+            ActiveState.TileOutline = value;
+            OnPropertyChanged(nameof(TileOutline));
         }
     }
 

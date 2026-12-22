@@ -66,6 +66,12 @@ public partial class Profile : ObservableObject
     [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
     public WallpaperSlot DefaultWallpaper { get; set; }
 
+    /// <summary>
+    /// Native mixer dial links and the active volume bank. Null on older profiles.
+    /// </summary>
+    [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+    public HomeDeckMixerSettings HomeDeckMixer { get; set; }
+
     public bool ShouldSerializeFnLatch() => FnLatch;
 
     /// <summary>Violet, the colour the stock Loupedeck software uses for the fn layer.</summary>

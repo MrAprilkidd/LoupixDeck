@@ -1282,6 +1282,18 @@ public partial class LoupedeckLiveSController(
         UpdateRemotePages();
         StartTapLookPoll();
 
+        // Re-apply persisted mixer dial links so Bank 1/2 survive a restart.
+        try
+        {
+            var mixer = serviceProvider.GetService(typeof(Services.HomeDeckMixer.HomeDeckMixerService))
+                as Services.HomeDeckMixer.HomeDeckMixerService;
+            mixer?.ApplyActiveBank();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[HomeDeck.Mixer] startup apply failed: {ex.Message}");
+        }
+
         // Save the initial configuration.
         SaveConfig();
 

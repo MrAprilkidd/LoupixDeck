@@ -980,6 +980,10 @@
                                               Content="{loc:Tr TouchButton_IconScrim}"
                                               IsChecked="{Binding IconScrim, Mode=TwoWay}"
                                               ToolTip.Tip="{loc:Tr TouchButton_IconScrimHint}" />
+                                    <CheckBox Margin="0,8,0,0"
+                                              Content="{loc:Tr TouchButton_TileOutline}"
+                                              IsChecked="{Binding TileOutline, Mode=TwoWay}"
+                                              ToolTip.Tip="{loc:Tr TouchButton_TileOutlineHint}" />
                                     <Button Classes="toolbar" Margin="0,8,0,0"
                                             HorizontalAlignment="Stretch"
                                             IsVisible="{Binding ShowUseAutomaticLayout}"

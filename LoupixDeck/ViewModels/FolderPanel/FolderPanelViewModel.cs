@@ -125,6 +125,10 @@ public sealed partial class FolderPanelViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     public partial bool ShowFolderBadges { get; set; } = true;
 
+    /// <summary>Whether every tile of the active workspace draws a high-contrast frame.</summary>
+    [ObservableProperty]
+    public partial bool TileOutlines { get; set; }
+
     public ObservableCollection<FolderNodeViewModel> RootNodes { get; } = [];
 
     /// <summary>The folder rows currently shown, in tree order.</summary>
@@ -140,6 +144,16 @@ public sealed partial class FolderPanelViewModel : ViewModelBase, IDisposable
         workspace.ShowFolderBadges = value;
         _controller.SaveConfig();
         _controller.RedrawFolderLinkKeys();
+    }
+
+    partial void OnTileOutlinesChanged(bool value)
+    {
+        Workspace workspace = _config.ActiveWorkspace;
+        if (workspace == null || workspace.TileOutlines == value) return;
+
+        workspace.TileOutlines = value;
+        _controller.SaveConfig();
+        _controller.PageManager.RefreshTouchButtons();
     }
 
     // ── Tree state ─────────────────────────────────────────────────────────
@@ -174,6 +188,7 @@ public sealed partial class FolderPanelViewModel : ViewModelBase, IDisposable
 
         WorkspaceName = _config.ActiveWorkspace?.Name ?? string.Empty;
         ShowFolderBadges = _config.ActiveWorkspace?.ShowFolderBadges ?? true;
+        TileOutlines = _config.ActiveWorkspace?.TileOutlines ?? false;
         CanEditStructure = _config.CompanionLink == null;
         ShowEmptyHint = RootNodes.Count == 0 && CanEditStructure;
         RefreshCurrent();

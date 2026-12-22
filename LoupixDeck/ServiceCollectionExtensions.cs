@@ -113,6 +113,7 @@ public static class ServiceCollectionExtensions
         collection.AddSingleton<Services.PluginStore.IPluginCommandIndex, Services.PluginStore.PluginCommandIndex>();
         collection.AddSingleton<IPluginManager, PluginManager>();
 
+        collection.AddSingleton<Services.HomeDeckMixer.IHomeDeckAudioService, Services.HomeDeckMixer.HomeDeckAudioService>();
         collection.AddSingleton<IConfigService, ConfigService>();
         collection.AddSingleton<IAssetService, AssetService>();
 
@@ -342,6 +343,7 @@ public static class ServiceCollectionExtensions
 
         // Re-expose the root singletons device-bound services depend on.
         collection.Forward<IConfigService>(root);
+        collection.Forward<Services.HomeDeckMixer.IHomeDeckAudioService>(root);
         collection.Forward<Services.RemoteDeck.IDesktopDeckSwitch>(root);
         collection.Forward<IAssetService>(root);
         collection.Forward<IIconPackService>(root);
@@ -488,6 +490,7 @@ public static class ServiceCollectionExtensions
         // Command catalog — device-scoped so command activation
         // (SysCommandService → ActivatorUtilities.CreateInstance(this provider))
         // resolves the device-bound services commands inject.
+        collection.AddSingleton<Services.HomeDeckMixer.HomeDeckMixerService>();
         collection.AddSingleton<ICommandService, CommandService>();
         collection.AddSingleton<ICommandBuilder, CommandBuilder>();
         collection.AddSingleton<Services.Commands.ICommandParameterOptions, Services.Commands.CommandParameterOptions>();

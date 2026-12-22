@@ -73,6 +73,49 @@ public class VolumeDialAndLiveDesktopTests
     }
 
     [Fact]
+    public void Mixer_filters_beacn_noise_endpoints_and_round_trips_banks()
+    {
+        Assert.True(LoupixDeck.Services.HomeDeckMixer.HomeDeckAudioFilter.IsNoiseEndpoint("Mic Relay (Do Not Use)"));
+        Assert.True(LoupixDeck.Services.HomeDeckMixer.HomeDeckAudioFilter.IsNoiseEndpoint("Link 2 Out"));
+        Assert.False(LoupixDeck.Services.HomeDeckMixer.HomeDeckAudioFilter.IsNoiseEndpoint("Game"));
+        Assert.False(LoupixDeck.Services.HomeDeckMixer.HomeDeckAudioFilter.IsNoiseEndpoint("Headphones"));
+
+        var settings = new HomeDeckMixerSettings();
+        settings.EnsureShape();
+        settings.ActiveBank = 1;
+        settings.Banks[1][0] = new MixerDialLink { Kind = "session", Id = "abc", Label = "Discord" };
+        Assert.Equal("HomeDeck.Volume(session:abc)", settings.GetLink(1, 0).Command);
+        Assert.Equal(0, HomeDeckMixerServiceSlot(1));
+        Assert.Equal("HomeDeck.Mixer", LoupixDeck.Commands.HomeDeckMixerCommand.CommandName);
+        Assert.Equal("HomeDeck.ToggleVolumeBank", LoupixDeck.Commands.HomeDeckToggleVolumeBankCommand.CommandName);
+        Assert.Equal("HomeDeck.Volume", LoupixDeck.Commands.HomeDeckVolumeCommand.CommandName);
+    }
+
+    private static int HomeDeckMixerServiceSlot(int dial) =>
+        LoupixDeck.Services.HomeDeckMixer.HomeDeckMixerService.SlotForDial(dial);
+
+    [Fact]
+    public void Black_wallpaper_frames_are_rejected()
+    {
+        using var black = new SKBitmap(32, 32);
+        black.Erase(SKColors.Black);
+        Assert.False(LiveDesktopCapture.HasVisiblePixels(black));
+
+        using var lit = new SKBitmap(32, 32);
+        lit.Erase(SKColors.DarkSlateBlue);
+        Assert.True(LiveDesktopCapture.HasVisiblePixels(lit));
+    }
+
+    [Fact]
+    public void Tile_outline_flags_round_trip()
+    {
+        var state = new ButtonState { TileOutline = true };
+        Assert.True(state.TileOutline);
+        var workspace = new Workspace { TileOutlines = true };
+        Assert.True(workspace.TileOutlines);
+    }
+
+    [Fact]
     public void Loupedeck_live_layout_binds_both_side_strips()
     {
         string layout = File.ReadAllText(Path.Combine(FindRepoRoot(),
